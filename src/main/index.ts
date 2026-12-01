@@ -1,3 +1,4 @@
+import { Downloads } from './downloads';
 import path from 'node:path';
 import { Profile } from './database';
 import { app, ipcMain, session, nativeTheme } from 'electron';
@@ -9,11 +10,15 @@ app.enableSandbox();
 registerScheme();
 const windows = new Set<Workspace>();
 let profile: Profile;
-function openWindow() {
+let downloads: Downloads;
+function openWindow(privateMode = false) {
+  if (privateMode) throw new Error('Private sessions are unavailable.');
   const w = new Workspace(
     session.fromPartition('ui'),
     session.fromPartition('persist:web'),
     profile,
+    downloads,
+    openWindow,
   );
   windows.add(w);
   w.win.on('closed', () => windows.delete(w));
@@ -23,6 +28,7 @@ app
   .whenReady()
   .then(async () => {
     profile = new Profile(path.join(app.getPath('userData'), 'profile.sqlite'));
+    downloads = new Downloads(profile, session.fromPartition('persist:web'));
     await installUIProtocol(session.fromPartition('ui'));
     ipcMain.handle('browser:command', (e, action: Action, value: unknown) => {
       if (!e.senderFrame || e.senderFrame !== e.sender.mainFrame)

@@ -188,3 +188,17 @@ h1 {
   white-space: nowrap;
   padding-left: 32px;
 }
+.findbox {
+  padding: 5px 12px;
+  text-align: right;
+}
+.findbox input {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 6px;
+}
+.findbox span {
+  margin: 0 8px;
+  color: var(--muted);
+}

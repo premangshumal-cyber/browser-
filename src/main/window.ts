@@ -1,3 +1,5 @@
+import { Downloads } from './downloads';
+import { bindKeys } from './keys';
 import { Profile } from './database';
 import { resolveAddress } from '../shared/navigation';
 import {
@@ -43,6 +45,8 @@ export class Workspace {
     readonly ui: Session,
     readonly network: Session,
     readonly profile: Profile,
+    readonly downloads: Downloads,
+    readonly spawn: (privateMode: boolean) => unknown,
     readonly privateMode = false,
   ) {
     this.win = new BrowserWindow({
@@ -62,6 +66,7 @@ export class Workspace {
         webviewTag: false,
       },
     });
+    bindKeys(this, this.win.webContents);
     this.win.removeMenu();
     this.win.webContents.on('will-navigate', (e) => e.preventDefault());
     this.win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -211,6 +216,14 @@ export class Workspace {
       });
       t.view = v;
       const wc = v.webContents;
+      bindKeys(this, wc);
+      wc.on('found-in-page', (_e, result) => {
+        if (t.id === this.active)
+          this.win.webContents.send(
+            'browser:focus',
+            'matches ' + result.activeMatchOrdinal + ' / ' + result.matches,
+          );
+      });
       wc.setAudioMuted(t.muted);
       wc.setWindowOpenHandler(({ url }) => {
         const safe = webURL(url);
@@ -312,6 +325,9 @@ export class Workspace {
     const t = this.tabs.find((t) => t.view?.webContents === wc);
     return t && t.id === this.active && wc.session === this.ui ? pageOf(wc.getURL()) : undefined;
   }
+  message(text: string) {
+    this.win.webContents.send('browser:focus', 'message ' + text);
+  }
   focus(target: string) {
     this.win.webContents.focus();
     this.win.webContents.send('browser:focus', target);
@@ -327,6 +343,53 @@ export class Workspace {
         this.create();
         this.focus('address');
         break;
+      case 'find': {
+        const r = record(value),
+          q = string(r.q, 500);
+        if (q)
+          this.tab.view?.webContents.findInPage(q, {
+            forward: r.forward !== false,
+            findNext: r.next === true,
+          });
+        break;
+      }
+      case 'stopFind':
+        this.tab.view?.webContents.stopFindInPage('clearSelection');
+        break;
+      case 'print':
+        this.tab.view?.webContents.print({}, (ok, reason) => {
+          if (!ok && reason !== 'cancelled') this.message(reason);
+        });
+        break;
+      case 'source':
+        if (webURL(this.tab.url)) this.create('view-source:' + this.tab.url);
+        break;
+      case 'devtools':
+        this.tab.view?.webContents.toggleDevTools();
+        break;
+      case 'fullscreen':
+        this.win.setFullScreen(!this.win.isFullScreen());
+        break;
+      case 'hardReload':
+        this.tab.view?.webContents.reloadIgnoringCache();
+        break;
+      case 'zoom': {
+        const wc = this.tab.view?.webContents,
+          delta = integer(value, -1, 1);
+        if (wc)
+          wc.setZoomLevel(
+            delta === 0 ? 0 : Math.max(-5, Math.min(5, wc.getZoomLevel() + delta * 0.5)),
+          );
+        break;
+      }
+      case 'downloads':
+        return this.downloads.list();
+      case 'transfer':
+        return this.downloads.control(value);
+      case 'private':
+        return void this.spawn(true);
+      case 'window':
+        return void this.spawn(false);
       case 'suggest':
         return this.profile.suggest(string(value, 8192));
       case 'star':

@@ -42,6 +42,18 @@ export interface Snapshot {
   dark: boolean;
 }
 export type Action =
+  | 'find'
+  | 'stopFind'
+  | 'print'
+  | 'source'
+  | 'zoom'
+  | 'fullscreen'
+  | 'devtools'
+  | 'hardReload'
+  | 'downloads'
+  | 'transfer'
+  | 'private'
+  | 'window'
   | 'suggest'
   | 'star'
   | 'state'

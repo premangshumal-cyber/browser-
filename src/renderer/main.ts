@@ -44,6 +44,35 @@ function shell() {
     button('☆', 'Bookmark page', () => run('star')),
     button('☰', 'Browser menu', () => run('menu')),
   );
+  const find = el('div', '', 'findbox'),
+    query = el('input'),
+    matches = el('span');
+  query.placeholder = 'Find on page';
+  query.setAttribute('aria-label', 'Find on page');
+  find.hidden = true;
+  const search = (next = false, forward = true) => run('find', { q: query.value, next, forward });
+  const dismiss = () => {
+    find.hidden = true;
+    void run('stopFind');
+  };
+  query.oninput = () => {
+    if (query.value) void search();
+    else {
+      matches.textContent = '';
+      void run('stopFind');
+    }
+  };
+  query.onkeydown = (e) => {
+    if (e.key === 'Escape') dismiss();
+    if (e.key === 'Enter') void search(true, !e.shiftKey);
+  };
+  find.append(
+    query,
+    matches,
+    button('↑', 'Previous match', () => search(true, false)),
+    button('↓', 'Next match', () => search(true)),
+    button('×', 'Close find', dismiss),
+  );
   const suggestions = el('div', '', 'suggestions');
   let serial = 0;
   const hide = () => {
@@ -82,7 +111,7 @@ function shell() {
         hide();
     }, 0),
   );
-  header.append(strip, toolbar, suggestions);
+  header.append(strip, toolbar, suggestions, find);
   root.append(header);
   new ResizeObserver(
     () => void run('layout', Math.ceil(header.getBoundingClientRect().height)),
@@ -146,6 +175,13 @@ function shell() {
   window.browserUI.onUpdate(render);
   void state().then(render).catch(report);
   window.browserUI.onFocus((target) => {
+    if (target === 'find') {
+      find.hidden = false;
+      query.focus();
+      query.select();
+    }
+    if (target.startsWith('matches ')) matches.textContent = target.slice(8);
+    if (target.startsWith('message ')) report(target.slice(8));
     if (target === 'address') {
       address.focus();
       address.select();
