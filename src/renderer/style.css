@@ -328,3 +328,17 @@ button:disabled {
     flex-direction: column;
   }
 }
+dialog {
+  background: var(--paper);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 25px;
+  max-width: 520px;
+}
+dialog::backdrop {
+  background: #15241c66;
+}
+dialog > .row {
+  margin-top: 18px;
+}

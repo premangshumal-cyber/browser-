@@ -1,3 +1,6 @@
+import { secureSession, readFilters } from './privacy';
+import { randomUUID } from 'node:crypto';
+import { prefs } from './library';
 import { Downloads } from './downloads';
 import path from 'node:path';
 import { Profile } from './database';
@@ -11,23 +14,38 @@ registerScheme();
 const windows = new Set<Workspace>();
 let profile: Profile;
 let downloads: Downloads;
+function owner(wc: Electron.WebContents) {
+  return [...windows].find((w) => w.tabs.some((t) => t.view?.webContents === wc));
+}
 function openWindow(privateMode = false) {
-  if (privateMode) throw new Error('Private sessions are unavailable.');
-  const w = new Workspace(
-    session.fromPartition('ui'),
-    session.fromPartition('persist:web'),
-    profile,
-    downloads,
-    openWindow,
-  );
+  const ses = privateMode
+    ? session.fromPartition('private-' + randomUUID(), { cache: false })
+    : session.fromPartition('persist:web');
+  const db = privateMode ? new Profile(':memory:') : profile;
+  if (privateMode) {
+    for (const [k, v] of Object.entries(prefs(profile))) db.write(k, v);
+    secureSession(ses, db, owner);
+  }
+  const transfers = privateMode ? new Downloads(db, ses) : downloads;
+  const w = new Workspace(session.fromPartition('ui'), ses, db, transfers, openWindow, privateMode);
   windows.add(w);
-  w.win.on('closed', () => windows.delete(w));
+  w.win.on('closed', () => {
+    windows.delete(w);
+    if (privateMode) {
+      for (const item of transfers.live.values()) item.cancel();
+      void ses.clearData().catch(() => {});
+    }
+  });
   return w;
 }
 app
   .whenReady()
   .then(async () => {
     profile = new Profile(path.join(app.getPath('userData'), 'profile.sqlite'));
+    await readFilters();
+    secureSession(session.fromPartition('persist:web'), profile, owner);
+    session.fromPartition('ui').setPermissionCheckHandler(() => false);
+    session.fromPartition('ui').setPermissionRequestHandler((_wc, _p, cb) => cb(false));
     downloads = new Downloads(profile, session.fromPartition('persist:web'));
     await installUIProtocol(session.fromPartition('ui'));
     ipcMain.handle('browser:command', (e, action: Action, value: unknown) => {
@@ -47,7 +65,16 @@ app
             'importLinks',
             'exportLinks',
           ],
-          settings: ['preferences', 'savePref', 'chooseDownloads'],
+          settings: [
+            'preferences',
+            'savePref',
+            'chooseDownloads',
+            'permissions',
+            'setPermission',
+            'clearData',
+            'filters',
+            'refreshFilters',
+          ],
           downloads: ['downloads', 'transfer'],
           about: ['about'],
           extensions: [],

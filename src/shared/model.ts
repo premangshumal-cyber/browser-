@@ -1,3 +1,4 @@
+import type { PrivacyAction } from '../main/privacy';
 import type { LibraryAction } from '../main/library';
 import brand from './brand.json';
 export { brand };
@@ -45,6 +46,7 @@ export interface Snapshot {
   starred: boolean;
 }
 export type Action =
+  | PrivacyAction
   | LibraryAction
   | 'find'
   | 'stopFind'
