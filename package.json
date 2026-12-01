@@ -1,0 +1,10 @@
+{
+  "name": "rill-browser",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A private desktop browser with a local-first workspace",
+  "license": "MIT",
+  "author": "Premangshu Mal and contributors",
+  "repository": "github:premangshumal-cyber/browser-",
+  "main": "out/main/index.js"
+}
