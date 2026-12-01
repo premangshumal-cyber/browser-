@@ -1,3 +1,4 @@
+import type { SavedTab, SavedWindow } from './session-state';
 import { extensions } from './extensions';
 import { privacy } from './privacy';
 import { library, prefs } from './library';
@@ -32,7 +33,7 @@ interface Tab extends TabInfo {
   view?: WebContentsView;
   trail: string[];
   cursor: number;
-  replay: boolean;
+  edited: boolean;
   lastUsed: number;
   error: string;
 }
@@ -51,6 +52,8 @@ export class Workspace {
     readonly downloads: Downloads,
     readonly spawn: (privateMode: boolean) => unknown,
     readonly privateMode = false,
+    previous?: SavedWindow,
+    readonly onChange: () => void = () => {},
   ) {
     this.win = new BrowserWindow({
       title: brand.name,
@@ -78,7 +81,47 @@ export class Workspace {
       for (const tab of this.tabs) this.dispose(tab);
     });
     void this.win.loadURL(internal('shell'));
-    this.create(internal('newtab'));
+    if (previous?.tabs.length) {
+      const created = previous.tabs.map((t) => this.create(t.url, t, false));
+      this.select(created[previous.active].id);
+    } else
+      this.create(
+        !privateMode && profile.read<string>('startup', 'restore') === 'home'
+          ? prefs(profile).homepage
+          : internal('newtab'),
+      );
+    const timer = setInterval(() => this.discardIdle(), 30000);
+    timer.unref();
+    this.win.once('closed', () => clearInterval(timer));
+  }
+  save(): SavedWindow {
+    return {
+      active: this.tabs.findIndex((t) => t.id === this.active),
+      tabs: this.tabs.map(({ url, title, pinned, muted }) => ({ url, title, pinned, muted })),
+    };
+  }
+  discardIdle(now = Date.now()) {
+    const minutes = this.profile.read('idleMinutes', 20);
+    if (!minutes || this.downloads.live.size) return;
+    for (const t of this.tabs) {
+      const wc = t.view?.webContents;
+      if (
+        !wc ||
+        t.id === this.active ||
+        t.pinned ||
+        t.edited ||
+        now - t.lastUsed < minutes * 60000 ||
+        wc.isLoading() ||
+        wc.isCurrentlyAudible() ||
+        wc.isBeingCaptured() ||
+        wc.isDevToolsOpened()
+      )
+        continue;
+      this.dispose(t);
+      t.discarded = true;
+      t.loading = false;
+      this.emit();
+    }
   }
   get tab() {
     const tab = this.tabs.find((t) => t.id === this.active);
@@ -107,6 +150,7 @@ export class Workspace {
   }
   emit() {
     if (!this.win.isDestroyed() && this.tabs.length) {
+      this.onChange();
       const s = this.state();
       this.win.webContents.send('browser:state', s);
       const t = this.tab;
@@ -128,7 +172,7 @@ export class Workspace {
     }
     if (!v.webContents.isDestroyed()) v.webContents.close({ waitForBeforeUnload: false });
   }
-  create(url = internal('newtab'), seed?: TabInfo) {
+  create(url = internal('newtab'), seed?: SavedTab, activate = true) {
     const t: Tab = {
       id: randomUUID(),
       url,
@@ -137,16 +181,16 @@ export class Workspace {
       pinned: seed?.pinned || false,
       muted: seed?.muted || false,
       loading: false,
-      discarded: false,
+      discarded: !activate,
       trail: [url],
       cursor: 0,
-      replay: false,
+      edited: false,
       lastUsed: Date.now(),
       error: '',
     };
     this.tabs.push(t);
     this.sort();
-    this.select(t.id);
+    if (activate) this.select(t.id);
     return t;
   }
   sort() {
@@ -204,7 +248,13 @@ export class Workspace {
     if (index < 0 || index >= t.trail.length) return;
     t.cursor = index;
     t.url = t.trail[index];
-    this.load(t, t.url);
+    const history = t.view?.webContents.navigationHistory;
+    if (
+      history?.canGoToOffset(delta) &&
+      history.getEntryAtIndex(history.getActiveIndex() + delta)?.url === t.url
+    )
+      history.goToOffset(delta);
+    else this.load(t, t.url);
     this.emit();
   }
   load(t: Tab, url: string) {
@@ -225,6 +275,10 @@ export class Workspace {
       t.view = v;
       const wc = v.webContents;
       bindKeys(this, wc);
+      wc.on('before-input-event', (_e, i) => {
+        if (i.type === 'keyDown' && !i.control && !i.meta && !i.alt && i.key.length === 1)
+          t.edited = true;
+      });
       wc.on('found-in-page', (_e, result) => {
         if (t.id === this.active)
           this.win.webContents.send(
@@ -251,7 +305,10 @@ export class Workspace {
         t.error = '';
         this.emit();
       };
-      wc.on('did-navigate', (_e, next) => commit(next));
+      wc.on('did-navigate', (_e, next) => {
+        t.edited = false;
+        commit(next);
+      });
       wc.on('did-navigate-in-page', (_e, next, main) => {
         if (main) commit(next);
       });

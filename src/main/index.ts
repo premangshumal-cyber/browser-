@@ -1,3 +1,4 @@
+import { recover, type SavedWindow } from './session-state';
 import { restoreExtensions } from './extensions';
 import { secureSession, readFilters } from './privacy';
 import { randomUUID } from 'node:crypto';
@@ -18,7 +19,22 @@ let downloads: Downloads;
 function owner(wc: Electron.WebContents) {
   return [...windows].find((w) => w.tabs.some((t) => t.view?.webContents === wc));
 }
-function openWindow(privateMode = false) {
+let quitting = false;
+let timer: NodeJS.Timeout | undefined;
+function persist() {
+  const saved = [...windows]
+    .filter((w) => !w.privateMode && !w.win.isDestroyed())
+    .map((w) => w.save());
+  if (saved.length) profile.write('session', saved);
+}
+function changed() {
+  if (quitting || timer) return;
+  timer = setTimeout(() => {
+    timer = undefined;
+    persist();
+  }, 250);
+}
+function openWindow(privateMode = false, previous?: SavedWindow) {
   const ses = privateMode
     ? session.fromPartition('private-' + randomUUID(), { cache: false })
     : session.fromPartition('persist:web');
@@ -28,10 +44,23 @@ function openWindow(privateMode = false) {
     secureSession(ses, db, owner);
   }
   const transfers = privateMode ? new Downloads(db, ses) : downloads;
-  const w = new Workspace(session.fromPartition('ui'), ses, db, transfers, openWindow, privateMode);
+  const w = new Workspace(
+    session.fromPartition('ui'),
+    ses,
+    db,
+    transfers,
+    openWindow,
+    privateMode,
+    previous,
+    privateMode ? () => {} : changed,
+  );
   windows.add(w);
+  w.win.on('close', () => {
+    if (!privateMode && !quitting) persist();
+  });
   w.win.on('closed', () => {
     windows.delete(w);
+    if (!quitting && !privateMode) persist();
     if (privateMode) {
       for (const item of transfers.live.values()) item.cancel();
       void ses.clearData().catch(() => {});
@@ -87,7 +116,10 @@ app
       }
       throw new Error('Unknown sender.');
     });
-    openWindow();
+    const saved =
+      profile.read('startup', 'restore') === 'restore' ? recover(profile.read('session', [])) : [];
+    if (saved.length) for (const w of saved) openWindow(false, w);
+    else openWindow();
     nativeTheme.on('updated', () => {
       for (const w of windows) w.emit();
     });
@@ -96,4 +128,9 @@ app
     console.error('Startup failed', e);
     app.exit(1);
   });
+app.on('before-quit', () => {
+  quitting = true;
+  if (timer) clearTimeout(timer);
+  if (profile) persist();
+});
 app.on('window-all-closed', () => app.quit());
