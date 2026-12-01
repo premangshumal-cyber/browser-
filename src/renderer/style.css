@@ -202,3 +202,129 @@ h1 {
   margin: 0 8px;
   color: var(--muted);
 }
+.workspace {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  max-width: 1150px;
+  margin: auto;
+  min-height: 82vh;
+}
+.workspace aside {
+  border-right: 1px solid var(--line);
+  padding: 38px 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wordmark {
+  font: 38px Georgia;
+  color: var(--accent);
+  letter-spacing: -2px;
+  margin: 0 10px 26px;
+}
+.workspace aside button {
+  text-align: left;
+}
+.current {
+  font-weight: 650;
+  background: var(--soft);
+}
+article {
+  padding: 45px min(5vw, 65px);
+}
+article h1 {
+  font-size: 50px;
+  margin: 0 0 30px;
+}
+article h2 {
+  font: 26px Georgia;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.details {
+  min-width: 140px;
+  flex: 1;
+  overflow: hidden;
+}
+.details button {
+  font-weight: 600;
+  text-align: left;
+  padding-left: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.details small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.list > .row,
+.field {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+}
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.field span {
+  overflow-wrap: anywhere;
+}
+article input:not([type='checkbox']),
+article select {
+  padding: 7px;
+  border-radius: 6px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  max-width: 100%;
+}
+article .row > button,
+.field button {
+  background: var(--soft);
+}
+.bookbar {
+  display: flex;
+  gap: 6px;
+  overflow: hidden;
+  padding: 0 12px;
+}
+.bookbar button {
+  font-size: 12px;
+  max-width: 160px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+small,
+progress {
+  display: block;
+}
+progress {
+  width: 90%;
+  height: 4px;
+  margin-top: 6px;
+}
+button:disabled {
+  cursor: default;
+}
+@media (max-width: 720px) {
+  .workspace {
+    grid-template-columns: 135px minmax(0, 1fr);
+  }
+  article {
+    padding: 30px 16px;
+  }
+  .field {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

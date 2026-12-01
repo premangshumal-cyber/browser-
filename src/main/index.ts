@@ -36,7 +36,23 @@ app
       for (const w of windows) {
         const role = w.identify(e.sender);
         if (!role || e.senderFrame.url !== internal(role)) continue;
-        if (role !== 'shell' && !['state', 'navigate'].includes(action))
+        const allowed: Record<string, string[]> = {
+          newtab: [],
+          history: ['history', 'removeVisit', 'clearHistory'],
+          bookmarks: [
+            'bookmarks',
+            'saveLink',
+            'removeLink',
+            'createFolder',
+            'importLinks',
+            'exportLinks',
+          ],
+          settings: ['preferences', 'savePref', 'chooseDownloads'],
+          downloads: ['downloads', 'transfer'],
+          about: ['about'],
+          extensions: [],
+        };
+        if (role !== 'shell' && !['state', 'navigate', ...allowed[role]].includes(action))
           throw new Error('Unavailable on this page.');
         return w.command(action, value);
       }

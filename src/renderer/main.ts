@@ -1,3 +1,4 @@
+import { management } from './pages';
 import { brand, internal, type Snapshot } from '../shared/model';
 import { el, run, button, state, report } from './dom';
 import './style.css';
@@ -35,13 +36,15 @@ function shell() {
   const back = button('←', 'Back', () => run('back')),
     forward = button('→', 'Forward', () => run('forward')),
     reload = button('↻', 'Reload or stop', () => run('reload'));
+  const star = button('☆', 'Bookmark page', () => run('star'));
+  const bar = el('nav', '', 'bookbar');
   toolbar.append(
     back,
     forward,
     reload,
     button('⌂', 'Home', () => run('home')),
     form,
-    button('☆', 'Bookmark page', () => run('star')),
+    star,
     button('☰', 'Browser menu', () => run('menu')),
   );
   const find = el('div', '', 'findbox'),
@@ -111,7 +114,7 @@ function shell() {
         hide();
     }, 0),
   );
-  header.append(strip, toolbar, suggestions, find);
+  header.append(strip, toolbar, bar, suggestions, find);
   root.append(header);
   new ResizeObserver(
     () => void run('layout', Math.ceil(header.getBoundingClientRect().height)),
@@ -127,6 +130,10 @@ function shell() {
       last = s.active;
       lastUrl = current.url;
     }
+    star.textContent = s.starred ? '★' : '☆';
+    bar.replaceChildren(...s.bar.map((b) => button(b.title, b.url, () => run('navigate', b.url))));
+    mark.title = s.private ? 'Private window' : brand.name;
+    mark.textContent = s.private ? '◐' : '≈';
     back.disabled = !s.back;
     forward.disabled = !s.forward;
     reload.textContent = current.loading ? '×' : '↻';
@@ -212,4 +219,5 @@ function page() {
   void state().then(theme).catch(report);
 }
 if (host === 'shell') shell();
-else page();
+else if (host === 'newtab') page();
+else void management(root, host).catch(report);

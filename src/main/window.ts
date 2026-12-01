@@ -1,3 +1,4 @@
+import { library, prefs } from './library';
 import { Downloads } from './downloads';
 import { bindKeys } from './keys';
 import { Profile } from './database';
@@ -94,7 +95,12 @@ export class Workspace {
       back: t.cursor > 0,
       forward: t.cursor + 1 < t.trail.length,
       private: this.privateMode,
-      dark: nativeTheme.shouldUseDarkColors,
+      dark:
+        this.profile.read('theme', 'system') === 'system'
+          ? nativeTheme.shouldUseDarkColors
+          : this.profile.read<string>('theme', 'system') === 'dark',
+      bar: this.profile.read('bookmarkBar', true) ? this.profile.links('', 0, 12) : [],
+      starred: !!this.profile.db.prepare('SELECT 1 FROM bookmarks WHERE url=? LIMIT 1').get(t.url),
     };
   }
   emit() {
@@ -400,7 +406,7 @@ export class Workspace {
         this.navigate(resolveAddress(string(value), this.profile.read('engine', 'DuckDuckGo')));
         break;
       case 'home':
-        this.navigate(internal('newtab'));
+        this.navigate(prefs(this.profile).homepage);
         break;
       case 'switch':
         this.select(string(value, 64));
@@ -485,12 +491,22 @@ export class Workspace {
         break;
       case 'menu':
         this.menu([
+          ...(
+            ['history', 'bookmarks', 'downloads', 'settings', 'extensions', 'about'] as const
+          ).map((page) => ({
+            label: page[0].toUpperCase() + page.slice(1),
+            click: () => this.create(internal(page)),
+          })),
+          { type: 'separator' },
+          { label: 'Find on page', click: () => this.focus('find') },
+          { label: 'Print', click: () => this.command('print', undefined) },
+          { label: 'View source', click: () => this.command('source', undefined) },
           { label: 'New tab', click: () => this.command('new', null) },
           { label: 'Restore closed tab', click: () => this.command('restore', null) },
         ]);
         break;
       default:
-        throw new Error('Unknown command.');
+        return library(this, action, value);
     }
   }
 }

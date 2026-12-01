@@ -1,3 +1,4 @@
+import type { LibraryAction } from '../main/library';
 import brand from './brand.json';
 export { brand };
 export const pages = [
@@ -40,8 +41,11 @@ export interface Snapshot {
   forward: boolean;
   private: boolean;
   dark: boolean;
+  bar: { title: string; url: string }[];
+  starred: boolean;
 }
 export type Action =
+  | LibraryAction
   | 'find'
   | 'stopFind'
   | 'print'
