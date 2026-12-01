@@ -1,0 +1,178 @@
+:root {
+  font:
+    15px 'Segoe UI',
+    Inter,
+    system-ui,
+    sans-serif;
+  color-scheme: light;
+  --bg: #f6f8f5;
+  --fg: #18332e;
+  --line: #cbd8d1;
+  --bar: #e4ede7;
+  --paper: #fff;
+  --soft: #e5eee8;
+  --muted: #51675f;
+  --accent: #18645c;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #17211e;
+  --fg: #edf4ee;
+  --line: #41564d;
+  --bar: #24352e;
+  --paper: #202c27;
+  --soft: #334a3e;
+  --muted: #adbbb1;
+  --accent: #9bd7b9;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  padding: 6px 10px;
+}
+button:hover {
+  background: var(--soft);
+}
+button:disabled {
+  opacity: 0.38;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+header {
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.strip,
+.toolbar,
+.tab,
+.address,
+.searchbox,
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.strip {
+  height: 41px;
+  background: var(--bar);
+  padding: 3px 7px;
+  -webkit-app-region: drag;
+}
+.strip button,
+.tabs,
+.tab {
+  -webkit-app-region: no-drag;
+}
+.mark {
+  font: bold 29px Georgia;
+  color: var(--accent);
+  padding: 0 8px;
+}
+.tabs {
+  max-width: calc(100% - 215px);
+  overflow: auto;
+  scrollbar-width: none;
+  align-self: stretch;
+}
+.tab {
+  min-width: 55px;
+  max-width: 210px;
+  border-radius: 8px 8px 0 0;
+}
+.selected {
+  background: var(--paper);
+}
+.tab-title {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab-title img {
+  vertical-align: middle;
+  margin-right: 5px;
+}
+.tab-close {
+  font-size: 13px;
+  padding: 2px 6px;
+}
+.drag {
+  flex: 1;
+  min-width: 20px;
+}
+.toolbar {
+  min-height: 50px;
+  padding: 6px 12px;
+  gap: 6px;
+}
+.toolbar > button {
+  font-size: 19px;
+}
+.address,
+.searchbox {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 6px 12px;
+  flex: 1;
+}
+.address input,
+.searchbox input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  padding: 2px;
+}
+.landing {
+  max-width: 720px;
+  margin: clamp(60px, 17vh, 180px) auto;
+  padding: 0 24px;
+}
+.logo {
+  font: bold 72px/1 Georgia;
+  color: var(--accent);
+}
+h1 {
+  font:
+    normal clamp(40px, 6vw, 78px)/1.05 Georgia,
+    serif;
+  letter-spacing: -0.05em;
+  margin: 12px 0 30px;
+}
+.searchbox {
+  padding: 11px 15px;
+  background: var(--paper);
+  box-shadow: 0 7px 28px #113e2710;
+}
+.notice {
+  position: fixed;
+  right: 12px;
+  top: 8px;
+  background: var(--fg);
+  color: var(--paper);
+  border-radius: 8px;
+  padding: 10px;
+  z-index: 10;
+}

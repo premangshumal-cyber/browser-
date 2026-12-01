@@ -1,0 +1,426 @@
+import {
+  BrowserWindow,
+  WebContentsView,
+  Menu,
+  nativeTheme,
+  type Session,
+  type WebContents,
+  type MenuItemConstructorOptions,
+} from 'electron';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import {
+  internal,
+  pageOf,
+  webURL,
+  brand,
+  type TabInfo,
+  type Snapshot,
+  type Action,
+} from '../shared/model';
+import { favicon } from './favicon';
+import { string, integer, record } from './validation';
+
+interface Tab extends TabInfo {
+  view?: WebContentsView;
+  trail: string[];
+  cursor: number;
+  replay: boolean;
+  lastUsed: number;
+  error: string;
+}
+export class Workspace {
+  readonly win: BrowserWindow;
+  tabs: Tab[] = [];
+  active = '';
+  top = 98;
+  closed: TabInfo[] = [];
+  attached?: WebContentsView;
+  readonly preload = path.join(__dirname, '../preload/index.js');
+  constructor(
+    readonly ui: Session,
+    readonly network: Session,
+    readonly privateMode = false,
+  ) {
+    this.win = new BrowserWindow({
+      title: brand.name,
+      width: 1220,
+      height: 820,
+      minWidth: 650,
+      minHeight: 420,
+      frame: false,
+      backgroundColor: '#f6f8f6',
+      webPreferences: {
+        session: ui,
+        preload: this.preload,
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+        webviewTag: false,
+      },
+    });
+    this.win.removeMenu();
+    this.win.webContents.on('will-navigate', (e) => e.preventDefault());
+    this.win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    this.win.on('resize', () => this.layout());
+    this.win.on('closed', () => {
+      for (const tab of this.tabs) this.dispose(tab);
+    });
+    void this.win.loadURL(internal('shell'));
+    this.create(internal('newtab'));
+  }
+  get tab() {
+    const tab = this.tabs.find((t) => t.id === this.active);
+    if (!tab) throw new Error('No active tab.');
+    return tab;
+  }
+  info(t: Tab): TabInfo {
+    const { id, url, title, icon, loading, pinned, muted, discarded } = t;
+    return { id, url, title, icon, loading, pinned, muted, discarded };
+  }
+  state(): Snapshot {
+    const t = this.tab;
+    return {
+      tabs: this.tabs.map((x) => this.info(x)),
+      active: t.id,
+      back: t.cursor > 0,
+      forward: t.cursor + 1 < t.trail.length,
+      private: this.privateMode,
+      dark: nativeTheme.shouldUseDarkColors,
+    };
+  }
+  emit() {
+    if (!this.win.isDestroyed() && this.tabs.length) {
+      const s = this.state();
+      this.win.webContents.send('browser:state', s);
+      const t = this.tab;
+      if (t.view && pageOf(t.url)) t.view.webContents.send('browser:state', s);
+    }
+  }
+  layout() {
+    if (!this.attached || this.win.isDestroyed()) return;
+    const [width, height] = this.win.getContentSize();
+    this.attached.setBounds({ x: 0, y: this.top, width, height: Math.max(0, height - this.top) });
+  }
+  dispose(t: Tab) {
+    const v = t.view;
+    if (!v) return;
+    t.view = undefined;
+    if (this.attached === v) {
+      if (!this.win.isDestroyed()) this.win.contentView.removeChildView(v);
+      this.attached = undefined;
+    }
+    if (!v.webContents.isDestroyed()) v.webContents.close({ waitForBeforeUnload: false });
+  }
+  create(url = internal('newtab'), seed?: TabInfo) {
+    const t: Tab = {
+      id: randomUUID(),
+      url,
+      title: seed?.title || 'New tab',
+      icon: '',
+      pinned: seed?.pinned || false,
+      muted: seed?.muted || false,
+      loading: false,
+      discarded: false,
+      trail: [url],
+      cursor: 0,
+      replay: false,
+      lastUsed: Date.now(),
+      error: '',
+    };
+    this.tabs.push(t);
+    this.sort();
+    this.select(t.id);
+    return t;
+  }
+  sort() {
+    this.tabs.sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  }
+  select(id: string) {
+    const next = this.tabs.find((t) => t.id === id);
+    if (!next) return;
+    if (this.active) this.tab.lastUsed = Date.now();
+    if (this.attached) {
+      this.win.contentView.removeChildView(this.attached);
+      this.attached = undefined;
+    }
+    this.active = id;
+    next.lastUsed = Date.now();
+    if (!next.view) this.load(next, next.url);
+    if (next.view) {
+      this.attached = next.view;
+      this.win.contentView.addChildView(next.view);
+      this.layout();
+      next.view.webContents.focus();
+    }
+    this.emit();
+  }
+  close(id: string) {
+    const index = this.tabs.findIndex((t) => t.id === id);
+    if (index < 0) return;
+    const t = this.tabs[index];
+    this.closed.unshift(this.info(t));
+    this.closed.length = Math.min(30, this.closed.length);
+    if (this.tabs.length === 1) {
+      this.win.close();
+      return;
+    }
+    if (this.active === id) this.select(this.tabs[index === 0 ? 1 : index - 1].id);
+    this.dispose(t);
+    this.tabs.splice(index, 1);
+    this.emit();
+  }
+  track(t: Tab, url: string) {
+    if (t.trail[t.cursor] !== url) {
+      t.trail.splice(++t.cursor, Infinity, url);
+    }
+    t.url = url;
+  }
+  navigate(url: string, t = this.tab) {
+    if (!pageOf(url) && !webURL(url)) throw new Error('Unsupported address.');
+    this.track(t, url);
+    this.load(t, url);
+    this.emit();
+  }
+  step(delta: number) {
+    const t = this.tab;
+    const index = t.cursor + delta;
+    if (index < 0 || index >= t.trail.length) return;
+    t.cursor = index;
+    t.url = t.trail[index];
+    this.load(t, t.url);
+    this.emit();
+  }
+  load(t: Tab, url: string) {
+    const trusted = !!pageOf(url);
+    if (t.view && (t.view.webContents.session === this.ui) !== trusted) this.dispose(t);
+    if (!t.view) {
+      const v = new WebContentsView({
+        webPreferences: {
+          session: trusted ? this.ui : this.network,
+          ...(trusted ? { preload: this.preload } : {}),
+          sandbox: true,
+          contextIsolation: true,
+          nodeIntegration: false,
+          webSecurity: true,
+          webviewTag: false,
+        },
+      });
+      t.view = v;
+      const wc = v.webContents;
+      wc.setAudioMuted(t.muted);
+      wc.setWindowOpenHandler(({ url }) => {
+        const safe = webURL(url);
+        if (!trusted && safe) this.create(safe);
+        return { action: 'deny' };
+      });
+      wc.on('will-navigate', (event) => {
+        if (trusted || !webURL(event.url)) event.preventDefault();
+      });
+      wc.on('will-redirect', (event) => {
+        if (trusted || !webURL(event.url)) event.preventDefault();
+      });
+      const commit = (next: string) => {
+        if (t.view !== v || (!pageOf(next) && !webURL(next))) return;
+        this.track(t, next);
+        t.error = '';
+        this.emit();
+      };
+      wc.on('did-navigate', (_e, next) => commit(next));
+      wc.on('did-navigate-in-page', (_e, next, main) => {
+        if (main) commit(next);
+      });
+      wc.on('page-title-updated', (_e, title) => {
+        if (t.view === v) {
+          t.title = title.slice(0, 512);
+          this.emit();
+        }
+      });
+      wc.on('page-favicon-updated', async (_e, urls) => {
+        const site = wc.getURL();
+        const icon = await favicon(wc, urls);
+        if (t.view === v && wc.getURL() === site) {
+          t.icon = icon;
+          this.emit();
+        }
+      });
+      wc.on('did-start-loading', () => {
+        if (t.view === v) {
+          t.loading = true;
+          this.emit();
+        }
+      });
+      wc.on('did-stop-loading', () => {
+        if (t.view === v) {
+          t.loading = false;
+          this.emit();
+        }
+      });
+      wc.on('did-fail-load', (_e, code, description, failed, main) => {
+        if (main && code !== -3 && t.view === v) this.failure(t, failed, description);
+      });
+      wc.on('render-process-gone', (_e, d) => {
+        if (t.view === v) this.failure(t, t.url, d.reason);
+      });
+      if (t.id === this.active && !this.attached) {
+        this.attached = v;
+        this.win.contentView.addChildView(v);
+        this.layout();
+      }
+    }
+    t.discarded = false;
+    t.error = '';
+    void t.view.webContents.loadURL(url).catch(() => {
+      /* did-fail-load renders the error. */
+    });
+  }
+  failure(t: Tab, url: string, reason: string) {
+    if (t.error) return;
+    t.error = reason;
+    t.loading = false;
+    t.title = 'Page unavailable';
+    this.emit();
+    const offline = /INTERNET_DISCONNECTED|NAME_NOT_RESOLVED/.test(reason);
+    const title = reason.includes('CERT')
+      ? 'Certificate error'
+      : offline
+        ? 'You may be offline'
+        : 'Page unavailable';
+    const detail = (url + ' — ' + reason).replace(
+      /[<>&"]/g,
+      (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]!,
+    );
+    const html =
+      '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;"><title>' +
+      title +
+      '</title><h1>' +
+      title +
+      '</h1><p>' +
+      detail +
+      '</p><p>Use Reload to try this address again.</p>';
+    void t.view?.webContents
+      .loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
+      .catch(() => {});
+  }
+  identify(wc: WebContents) {
+    if (this.win.webContents === wc) return 'shell';
+    const t = this.tabs.find((t) => t.view?.webContents === wc);
+    return t && t.id === this.active && wc.session === this.ui ? pageOf(wc.getURL()) : undefined;
+  }
+  focus(target: string) {
+    this.win.webContents.focus();
+    this.win.webContents.send('browser:focus', target);
+  }
+  menu(items: MenuItemConstructorOptions[]) {
+    Menu.buildFromTemplate(items).popup({ window: this.win });
+  }
+  command(action: Action, value: unknown): unknown {
+    switch (action) {
+      case 'state':
+        return this.state();
+      case 'new':
+        this.create();
+        this.focus('address');
+        break;
+      case 'navigate': {
+        const raw = string(value).trim();
+        this.navigate(
+          pageOf(raw) ? raw : webURL(raw) || webURL('https://' + raw) || internal('newtab'),
+        );
+        break;
+      }
+      case 'home':
+        this.navigate(internal('newtab'));
+        break;
+      case 'switch':
+        this.select(string(value, 64));
+        break;
+      case 'close':
+        this.close(string(value ?? this.active, 64));
+        break;
+      case 'back':
+        this.step(-1);
+        break;
+      case 'forward':
+        this.step(1);
+        break;
+      case 'reload':
+        if (this.tab.loading) this.tab.view?.webContents.stop();
+        else this.load(this.tab, this.tab.url);
+        break;
+      case 'restore': {
+        const old = this.closed.shift();
+        if (old) this.create(old.url, old);
+        break;
+      }
+      case 'pin':
+      case 'mute':
+      case 'duplicate':
+      case 'tabMenu': {
+        const t = this.tabs.find((t) => t.id === string(value ?? this.active, 64));
+        if (!t) break;
+        if (action === 'pin') {
+          t.pinned = !t.pinned;
+          this.sort();
+        }
+        if (action === 'mute') {
+          t.muted = !t.muted;
+          t.view?.webContents.setAudioMuted(t.muted);
+        }
+        if (action === 'duplicate') this.create(t.url);
+        if (action === 'tabMenu')
+          this.menu(
+            (['pin', 'mute', 'duplicate', 'close'] as const).map((a) => ({
+              label:
+                a === 'pin'
+                  ? t.pinned
+                    ? 'Unpin tab'
+                    : 'Pin tab'
+                  : a === 'mute'
+                    ? t.muted
+                      ? 'Unmute tab'
+                      : 'Mute tab'
+                    : a === 'close'
+                      ? 'Close tab'
+                      : 'Duplicate tab',
+              click: () => this.command(a, t.id),
+            })),
+          );
+        this.emit();
+        break;
+      }
+      case 'move': {
+        const data = record(value),
+          from = this.tabs.findIndex((t) => t.id === string(data.from, 64)),
+          to = this.tabs.findIndex((t) => t.id === string(data.to, 64));
+        if (from >= 0 && to >= 0 && this.tabs[from].pinned === this.tabs[to].pinned) {
+          this.tabs.splice(to, 0, this.tabs.splice(from, 1)[0]);
+          this.emit();
+        }
+        break;
+      }
+      case 'layout':
+        this.top = integer(value, 40, 650);
+        this.layout();
+        break;
+      case 'minimise':
+        this.win.minimize();
+        break;
+      case 'maximise':
+        if (this.win.isMaximized()) this.win.unmaximize();
+        else this.win.maximize();
+        break;
+      case 'quitWindow':
+        this.win.close();
+        break;
+      case 'menu':
+        this.menu([
+          { label: 'New tab', click: () => this.command('new', null) },
+          { label: 'Restore closed tab', click: () => this.command('restore', null) },
+        ]);
+        break;
+      default:
+        throw new Error('Unknown command.');
+    }
+  }
+}

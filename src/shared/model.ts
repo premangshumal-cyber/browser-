@@ -1,0 +1,74 @@
+import brand from './brand.json';
+export { brand };
+export const pages = [
+  'newtab',
+  'history',
+  'bookmarks',
+  'downloads',
+  'settings',
+  'extensions',
+  'about',
+] as const;
+export type Page = (typeof pages)[number];
+export const internal = (page: Page | 'shell') => brand.scheme + '://' + page + '/';
+export function pageOf(url: string) {
+  return pages.find((page) => internal(page) === url);
+}
+export function webURL(raw: string) {
+  try {
+    const u = new URL(raw);
+    if (['http:', 'https:'].includes(u.protocol) && !u.username && !u.password) return u.href;
+  } catch {
+    /* Invalid input is handled by the caller. */
+  }
+  return undefined;
+}
+export interface TabInfo {
+  id: string;
+  url: string;
+  title: string;
+  pinned: boolean;
+  muted: boolean;
+  loading: boolean;
+  icon: string;
+  discarded: boolean;
+}
+export interface Snapshot {
+  tabs: TabInfo[];
+  active: string;
+  back: boolean;
+  forward: boolean;
+  private: boolean;
+  dark: boolean;
+}
+export type Action =
+  | 'state'
+  | 'new'
+  | 'switch'
+  | 'close'
+  | 'navigate'
+  | 'back'
+  | 'forward'
+  | 'reload'
+  | 'home'
+  | 'pin'
+  | 'mute'
+  | 'duplicate'
+  | 'restore'
+  | 'move'
+  | 'layout'
+  | 'minimise'
+  | 'maximise'
+  | 'quitWindow'
+  | 'menu'
+  | 'tabMenu';
+export interface Bridge {
+  run(action: Action, value?: unknown): Promise<unknown>;
+  onUpdate(fn: (state: Snapshot) => void): () => void;
+  onFocus(fn: (target: string) => void): () => void;
+}
+declare global {
+  interface Window {
+    browserUI: Bridge;
+  }
+}

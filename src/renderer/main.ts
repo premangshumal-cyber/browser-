@@ -1,1 +1,140 @@
-document.querySelector('main')!.textContent = 'New tab';
+import { brand, internal, type Snapshot } from '../shared/model';
+import { el, run, button, state, report } from './dom';
+import './style.css';
+const root = document.querySelector('main')!;
+const host = location.hostname;
+function shell() {
+  const header = el('header'),
+    strip = el('div', '', 'strip'),
+    tabs = el('div', '', 'tabs'),
+    toolbar = el('div', '', 'toolbar');
+  const mark = el('span', '≈', 'mark');
+  mark.title = brand.name;
+  strip.append(
+    mark,
+    tabs,
+    button('+', 'New tab', () => run('new')),
+    el('span', '', 'drag'),
+    button('−', 'Minimise', () => run('minimise')),
+    button('□', 'Maximise or restore', () => run('maximise')),
+    button('×', 'Close window', () => run('quitWindow')),
+  );
+  const address = el('input');
+  address.id = 'address';
+  address.setAttribute('aria-label', 'Address');
+  address.placeholder = 'Search or enter address';
+  address.spellcheck = false;
+  address.autocomplete = 'off';
+  const form = el('form', '', 'address');
+  form.append(el('span', '⌕'), address);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    void run('navigate', address.value);
+    address.blur();
+  };
+  const back = button('←', 'Back', () => run('back')),
+    forward = button('→', 'Forward', () => run('forward')),
+    reload = button('↻', 'Reload or stop', () => run('reload'));
+  toolbar.append(
+    back,
+    forward,
+    reload,
+    button('⌂', 'Home', () => run('home')),
+    form,
+    button('☰', 'Browser menu', () => run('menu')),
+  );
+  header.append(strip, toolbar);
+  root.append(header);
+  new ResizeObserver(
+    () => void run('layout', Math.ceil(header.getBoundingClientRect().height)),
+  ).observe(header);
+  let last = '',
+    lastUrl = '';
+  let dragId = '';
+  function render(s: Snapshot) {
+    document.documentElement.dataset.theme = s.dark ? 'dark' : 'light';
+    const current = s.tabs.find((t) => t.id === s.active)!;
+    if (last !== s.active || lastUrl !== current.url) {
+      address.value = current.url === internal('newtab') ? '' : current.url;
+      last = s.active;
+      lastUrl = current.url;
+    }
+    back.disabled = !s.back;
+    forward.disabled = !s.forward;
+    reload.textContent = current.loading ? '×' : '↻';
+    tabs.replaceChildren(
+      ...s.tabs.map((t) => {
+        const tab = el('div', '', 'tab' + (t.id === s.active ? ' selected' : ''));
+        tab.draggable = true;
+        tab.dataset.id = t.id;
+        const select = button(
+          (t.pinned ? '◆ ' : '') +
+            (t.loading ? '◌ ' : '') +
+            (t.muted ? '♩ ' : '') +
+            (t.title || 'New tab'),
+          t.title || 'New tab',
+          () => run('switch', t.id),
+          'tab-title',
+        );
+        if (t.icon) {
+          const img = el('img');
+          img.src = t.icon;
+          img.width = img.height = 16;
+          img.alt = '';
+          select.prepend(img);
+        }
+        tab.append(
+          select,
+          button('×', 'Close tab', () => run('close', t.id), 'tab-close'),
+        );
+        tab.oncontextmenu = (e) => {
+          e.preventDefault();
+          void run('tabMenu', t.id);
+        };
+        tab.ondragstart = (e) => {
+          dragId = t.id;
+          e.dataTransfer?.setData('text/plain', t.id);
+        };
+        tab.ondragover = (e) => e.preventDefault();
+        tab.ondrop = (e) => {
+          e.preventDefault();
+          void run('move', { from: dragId, to: t.id });
+        };
+        return tab;
+      }),
+    );
+  }
+  window.browserUI.onUpdate(render);
+  void state().then(render).catch(report);
+  window.browserUI.onFocus((target) => {
+    if (target === 'address') {
+      address.focus();
+      address.select();
+    }
+  });
+}
+function page() {
+  const wrap = el('section', '', 'landing');
+  wrap.append(el('div', '≈', 'logo'), el('h1', brand.name));
+  const form = el('form', '', 'searchbox'),
+    input = el('input');
+  input.placeholder = 'Search or enter address';
+  input.setAttribute('aria-label', 'Search the web');
+  form.append(
+    input,
+    button('→', 'Go', () => run('navigate', input.value)),
+  );
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    void run('navigate', input.value);
+  };
+  wrap.append(form);
+  root.append(wrap);
+  document.title = 'New tab';
+  const theme = (s: Snapshot) =>
+    (document.documentElement.dataset.theme = s.dark ? 'dark' : 'light');
+  window.browserUI.onUpdate(theme);
+  void state().then(theme).catch(report);
+}
+if (host === 'shell') shell();
+else page();
