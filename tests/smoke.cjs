@@ -24,6 +24,18 @@ test('launches the browser window', { timeout: 60000 }, async () => {
     await page.getByRole('textbox', { name: 'Address', exact: true }).waitFor({ timeout: 10000 });
     const snapshot = await page.evaluate(() => window.browserUI.run('state'));
     assert.equal(snapshot.tabs.length, 1);
+    await app.evaluate(
+      ({ dialog }, file) => {
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+        dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
+      },
+      path.join(__dirname, 'fixtures', 'extension'),
+    );
+    await page.evaluate(() => window.browserUI.run('extensionAdd'));
+    const entries = await page.evaluate(() => window.browserUI.run('extensionList'));
+    assert.equal(entries[0].name, 'Rill test fixture');
+    await page.evaluate((id) => window.browserUI.run('extensionRemove', id), entries[0].id);
+    assert.deepEqual(await page.evaluate(() => window.browserUI.run('extensionList')), []);
     await page.evaluate(() => window.browserUI.run('private'));
     await expect
       .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length))

@@ -1,0 +1,6 @@
+{
+  "manifest_version": 3,
+  "name": "Rill test fixture",
+  "version": "1.0",
+  "description": "Local extension lifecycle fixture"
+}

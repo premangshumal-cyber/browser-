@@ -1,3 +1,4 @@
+import { extensions } from './extensions';
 import { privacy } from './privacy';
 import { library, prefs } from './library';
 import { Downloads } from './downloads';
@@ -397,6 +398,10 @@ export class Workspace {
         return void this.spawn(true);
       case 'window':
         return void this.spawn(false);
+      case 'extensionList':
+      case 'extensionAdd':
+      case 'extensionRemove':
+        return extensions(this, action, value);
       case 'filters':
       case 'refreshFilters':
       case 'setPermission':
