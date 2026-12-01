@@ -41,9 +41,48 @@ function shell() {
     reload,
     button('⌂', 'Home', () => run('home')),
     form,
+    button('☆', 'Bookmark page', () => run('star')),
     button('☰', 'Browser menu', () => run('menu')),
   );
-  header.append(strip, toolbar);
+  const suggestions = el('div', '', 'suggestions');
+  let serial = 0;
+  const hide = () => {
+    serial++;
+    suggestions.replaceChildren();
+  };
+  address.oninput = async () => {
+    const mine = ++serial;
+    const q = address.value.trim();
+    if (!q) {
+      hide();
+      return;
+    }
+    const rows = (await run('suggest', q)) as { title: string; url: string }[] | undefined;
+    if (mine !== serial || !rows) return;
+    suggestions.replaceChildren(
+      ...rows.map((row) =>
+        button(row.title + ' · ' + row.url, row.url, () => {
+          hide();
+          void run('navigate', row.url);
+        }),
+      ),
+    );
+  };
+  form.addEventListener('submit', hide);
+  address.onkeydown = (e) => {
+    if (e.key === 'Escape') hide();
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      suggestions.querySelector('button')?.focus();
+    }
+  };
+  header.addEventListener('focusout', () =>
+    setTimeout(() => {
+      if (!form.contains(document.activeElement) && !suggestions.contains(document.activeElement))
+        hide();
+    }, 0),
+  );
+  header.append(strip, toolbar, suggestions);
   root.append(header);
   new ResizeObserver(
     () => void run('layout', Math.ceil(header.getBoundingClientRect().height)),

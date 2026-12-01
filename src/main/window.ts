@@ -1,3 +1,5 @@
+import { Profile } from './database';
+import { resolveAddress } from '../shared/navigation';
 import {
   BrowserWindow,
   WebContentsView,
@@ -40,6 +42,7 @@ export class Workspace {
   constructor(
     readonly ui: Session,
     readonly network: Session,
+    readonly profile: Profile,
     readonly privateMode = false,
   ) {
     this.win = new BrowserWindow({
@@ -223,6 +226,7 @@ export class Workspace {
       const commit = (next: string) => {
         if (t.view !== v || (!pageOf(next) && !webURL(next))) return;
         this.track(t, next);
+        this.profile.visit(next, wc.getTitle() || next);
         t.error = '';
         this.emit();
       };
@@ -233,6 +237,7 @@ export class Workspace {
       wc.on('page-title-updated', (_e, title) => {
         if (t.view === v) {
           t.title = title.slice(0, 512);
+          if (webURL(t.url)) this.profile.title(t.url, t.title);
           this.emit();
         }
       });
@@ -322,13 +327,15 @@ export class Workspace {
         this.create();
         this.focus('address');
         break;
-      case 'navigate': {
-        const raw = string(value).trim();
-        this.navigate(
-          pageOf(raw) ? raw : webURL(raw) || webURL('https://' + raw) || internal('newtab'),
-        );
+      case 'suggest':
+        return this.profile.suggest(string(value, 8192));
+      case 'star':
+        this.profile.bookmark(this.tab.url, this.tab.title);
+        this.emit();
+        return;
+      case 'navigate':
+        this.navigate(resolveAddress(string(value), this.profile.read('engine', 'DuckDuckGo')));
         break;
-      }
       case 'home':
         this.navigate(internal('newtab'));
         break;

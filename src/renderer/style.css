@@ -176,3 +176,15 @@ h1 {
   padding: 10px;
   z-index: 10;
 }
+.suggestions {
+  display: grid;
+  max-height: 250px;
+  overflow: auto;
+}
+.suggestions button {
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 32px;
+}

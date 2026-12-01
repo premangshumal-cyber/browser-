@@ -42,6 +42,8 @@ export interface Snapshot {
   dark: boolean;
 }
 export type Action =
+  | 'suggest'
+  | 'star'
   | 'state'
   | 'new'
   | 'switch'

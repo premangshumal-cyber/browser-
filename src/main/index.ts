@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { Profile } from './database';
 import { app, ipcMain, session, nativeTheme } from 'electron';
 import { brand, internal, type Action } from '../shared/model';
 import { installUIProtocol, registerScheme } from './protocol';
@@ -6,8 +8,13 @@ app.setName(brand.name);
 app.enableSandbox();
 registerScheme();
 const windows = new Set<Workspace>();
+let profile: Profile;
 function openWindow() {
-  const w = new Workspace(session.fromPartition('ui'), session.fromPartition('persist:web'));
+  const w = new Workspace(
+    session.fromPartition('ui'),
+    session.fromPartition('persist:web'),
+    profile,
+  );
   windows.add(w);
   w.win.on('closed', () => windows.delete(w));
   return w;
@@ -15,6 +22,7 @@ function openWindow() {
 app
   .whenReady()
   .then(async () => {
+    profile = new Profile(path.join(app.getPath('userData'), 'profile.sqlite'));
     await installUIProtocol(session.fromPartition('ui'));
     ipcMain.handle('browser:command', (e, action: Action, value: unknown) => {
       if (!e.senderFrame || e.senderFrame !== e.sender.mainFrame)
