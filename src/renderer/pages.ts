@@ -73,6 +73,7 @@ export async function management(root: HTMLElement, host: string) {
   }
   if (host === 'settings') {
     await settings(body);
+    await privacySettings(body);
     return;
   }
   if (host === 'about') {
@@ -347,5 +348,94 @@ async function settings(body: HTMLElement) {
         button('Save', 'Save discard time', () => set('idleMinutes', Number(minutes.value))),
       ),
     ),
+  );
+}
+async function privacySettings(body: HTMLElement) {
+  const section = el('section'),
+    status = el('span', await call<string>('filters'));
+  body.append(section);
+  section.append(
+    field(
+      'Network filters',
+      row(
+        status,
+        button('Update lists', 'Download extended filters', async () => {
+          await call('refreshFilters');
+          status.textContent = await call<string>('filters');
+        }),
+      ),
+    ),
+  );
+  section.append(el('h2', 'Site permissions'));
+  const origin = input('Website origin');
+  origin.placeholder = 'https://example.org';
+  const kind = options(['camera', 'microphone', 'location', 'notifications'], 'camera'),
+    decision = options(['ask', 'allow', 'block'], 'ask'),
+    list = el('div');
+  const refresh = async () => {
+    const rows = await call<{ origin: string; kind: string; decision: string }[]>('permissions');
+    list.replaceChildren(
+      ...rows.map((p) =>
+        row(
+          el('span', p.origin + ' · ' + p.kind + ' · ' + p.decision),
+          button('Reset', 'Reset permission', async () => {
+            await call('setPermission', { ...p, decision: 'ask' });
+            await refresh();
+          }),
+        ),
+      ),
+    );
+  };
+  section.append(
+    row(
+      origin,
+      kind,
+      decision,
+      button('Save', 'Save permission', async () => {
+        await call('setPermission', {
+          origin: origin.value,
+          kind: kind.value,
+          decision: decision.value,
+        });
+        await refresh();
+      }),
+    ),
+    list,
+  );
+  await refresh();
+  const dlg = el('dialog'),
+    hours = range(),
+    checks: Record<string, HTMLInputElement> = {};
+  dlg.append(el('h2', 'Clear browsing data'), field('History and download records', hours));
+  for (const [key, label] of Object.entries({
+    history: 'Browsing history',
+    downloads: 'Finished download records',
+    siteData: 'Cookies and site storage (all time)',
+    cache: 'Cached files (all time)',
+    permissions: 'Site permissions (all time)',
+  })) {
+    const c = el('input');
+    c.type = 'checkbox';
+    c.checked = key === 'history';
+    checks[key] = c;
+    dlg.append(field(label, c));
+  }
+  dlg.append(
+    row(
+      button('Cancel', 'Cancel', () => dlg.close()),
+      button('Clear selected data', 'Confirm clear data', async () => {
+        await call('clearData', {
+          hours: Number(hours.value),
+          ...Object.fromEntries(Object.entries(checks).map(([k, c]) => [k, c.checked])),
+        });
+        dlg.close();
+        await refresh();
+      }),
+    ),
+  );
+  body.append(
+    el('h2', 'Browsing data'),
+    button('Clear browsing data…', 'Clear browsing data', () => dlg.showModal()),
+    dlg,
   );
 }

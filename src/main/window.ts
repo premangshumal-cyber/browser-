@@ -1,3 +1,4 @@
+import { privacy } from './privacy';
 import { library, prefs } from './library';
 import { Downloads } from './downloads';
 import { bindKeys } from './keys';
@@ -396,6 +397,12 @@ export class Workspace {
         return void this.spawn(true);
       case 'window':
         return void this.spawn(false);
+      case 'filters':
+      case 'refreshFilters':
+      case 'setPermission':
+      case 'permissions':
+      case 'clearData':
+        return privacy(this, action, value);
       case 'suggest':
         return this.profile.suggest(string(value, 8192));
       case 'star':
@@ -501,6 +508,7 @@ export class Workspace {
           { label: 'Find on page', click: () => this.focus('find') },
           { label: 'Print', click: () => this.command('print', undefined) },
           { label: 'View source', click: () => this.command('source', undefined) },
+          { label: 'New private window', click: () => this.spawn(true) },
           { label: 'New tab', click: () => this.command('new', null) },
           { label: 'Restore closed tab', click: () => this.command('restore', null) },
         ]);

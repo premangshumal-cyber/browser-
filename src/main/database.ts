@@ -8,6 +8,7 @@ export interface Link {
 }
 export class Profile {
   readonly db: Database.Database;
+  private readonly values = new Map<string, unknown>();
   constructor(file: string) {
     this.db = new Database(file);
     this.db.pragma('journal_mode = WAL');
@@ -24,10 +25,14 @@ export class Profile {
     );
   }
   read<T>(key: string, fallback: T): T {
+    if (this.values.has(key)) return this.values.get(key) as T;
     const row = this.db.prepare('SELECT value FROM settings WHERE key=?').get(key) as
       { value: string } | undefined;
     try {
-      return row ? JSON.parse(row.value) : fallback;
+      if (!row) return fallback;
+      const result = JSON.parse(row.value);
+      this.values.set(key, result);
+      return result;
     } catch {
       return fallback;
     }
@@ -38,6 +43,7 @@ export class Profile {
         'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
       )
       .run(key, JSON.stringify(value));
+    this.values.set(key, value);
   }
   visit(url: string, title: string, at = Date.now()) {
     if (webURL(url))
