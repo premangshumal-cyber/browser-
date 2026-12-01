@@ -46,6 +46,9 @@ export interface Snapshot {
   starred: boolean;
 }
 export type Action =
+  | 'extensionList'
+  | 'extensionAdd'
+  | 'extensionRemove'
   | PrivacyAction
   | LibraryAction
   | 'find'

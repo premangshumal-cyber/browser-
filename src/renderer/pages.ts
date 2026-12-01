@@ -76,6 +76,39 @@ export async function management(root: HTMLElement, host: string) {
     await privacySettings(body);
     return;
   }
+  if (host === 'extensions') {
+    const list = el('div', '', 'list');
+    const refresh = async () => {
+      const rows =
+        await call<{ id: string; name: string; version: string; path: string; error?: string }[]>(
+          'extensionList',
+        );
+      list.replaceChildren(
+        ...rows.map((x) =>
+          row(
+            el('strong', x.name + ' ' + x.version),
+            el('small', x.error || x.path),
+            button('Remove', 'Remove extension', async () => {
+              await call('extensionRemove', x.id);
+              await refresh();
+            }),
+          ),
+        ),
+      );
+      if (!rows.length) list.append(el('p', 'No unpacked extensions loaded.'));
+    };
+    if (!(await state()).private)
+      body.append(
+        button('Load unpacked…', 'Load unpacked extension', async () => {
+          await call('extensionAdd');
+          await refresh();
+        }),
+      );
+    else body.append(el('p', 'Extensions are disabled in private windows.'));
+    body.append(list);
+    await refresh();
+    return;
+  }
   if (host === 'about') {
     const a = await call<{ version: string; engine: string; runtime: string }>('about');
     body.append(

@@ -1,3 +1,4 @@
+import { restoreExtensions } from './extensions';
 import { secureSession, readFilters } from './privacy';
 import { randomUUID } from 'node:crypto';
 import { prefs } from './library';
@@ -47,6 +48,7 @@ app
     session.fromPartition('ui').setPermissionCheckHandler(() => false);
     session.fromPartition('ui').setPermissionRequestHandler((_wc, _p, cb) => cb(false));
     downloads = new Downloads(profile, session.fromPartition('persist:web'));
+    await restoreExtensions(session.fromPartition('persist:web'), profile);
     await installUIProtocol(session.fromPartition('ui'));
     ipcMain.handle('browser:command', (e, action: Action, value: unknown) => {
       if (!e.senderFrame || e.senderFrame !== e.sender.mainFrame)
@@ -77,7 +79,7 @@ app
           ],
           downloads: ['downloads', 'transfer'],
           about: ['about'],
-          extensions: [],
+          extensions: ['extensionList', 'extensionAdd', 'extensionRemove'],
         };
         if (role !== 'shell' && !['state', 'navigate', ...allowed[role]].includes(action))
           throw new Error('Unavailable on this page.');
