@@ -20,6 +20,7 @@ export function bindKeys(w: Workspace, wc: WebContents) {
       'Mod+Shift+i': 'devtools',
       'Mod+p': 'print',
       'Mod+u': 'source',
+      'Mod+Alt+r': 'captureArticle',
       'Mod+d': 'star',
       'Alt+arrowleft': 'back',
       'Alt+arrowright': 'forward',

@@ -1,3 +1,4 @@
+import { reading } from './reading';
 import { checkUpdates } from './updates';
 import type { SavedTab, SavedWindow } from './session-state';
 import { extensions } from './extensions';
@@ -32,6 +33,7 @@ import { string, integer, record } from './validation';
 
 interface Tab extends TabInfo {
   view?: WebContentsView;
+  readingId?: number;
   trail: string[];
   cursor: number;
   edited: boolean;
@@ -455,6 +457,15 @@ export class Workspace {
   }
   command(action: Action, value: unknown): unknown {
     switch (action) {
+      case 'captureArticle':
+      case 'readingEntry':
+      case 'readingList':
+      case 'readingDelete':
+      case 'readingExport':
+      case 'readingUpdate':
+      case 'pageImage':
+      case 'pagePDF':
+        return reading(this, action, value);
       case 'checkUpdates':
         return checkUpdates();
       case 'state':
@@ -636,7 +647,15 @@ export class Workspace {
       case 'menu':
         this.menu([
           ...(
-            ['history', 'bookmarks', 'downloads', 'settings', 'extensions', 'about'] as const
+            [
+              'reading',
+              'history',
+              'bookmarks',
+              'downloads',
+              'settings',
+              'extensions',
+              'about',
+            ] as const
           ).map((page) => ({
             label: page[0].toUpperCase() + page.slice(1),
             click: () => this.create(internal(page)),
@@ -644,6 +663,19 @@ export class Workspace {
           { type: 'separator' },
           { label: 'Search and organise tabs', click: () => this.focus('tabs') },
           { label: 'Find on page', click: () => this.focus('find') },
+          ...(
+            [
+              ['Save article for offline reading', 'captureArticle'],
+              ['Export page as PDF…', 'pagePDF'],
+              ['Save visible page as PNG…', 'pageImage'],
+            ] as const
+          ).map(([label, action]) => ({
+            label,
+            enabled: !!webURL(this.tab.url),
+            click: () => {
+              void reading(this, action, undefined).catch((e) => this.message(String(e)));
+            },
+          })),
           { label: 'Print', click: () => this.command('print', undefined) },
           { label: 'View source', click: () => this.command('source', undefined) },
           { label: 'New private window', click: () => this.spawn(true) },

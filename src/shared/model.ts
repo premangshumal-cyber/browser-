@@ -1,3 +1,4 @@
+import type { ReadingAction } from './reading';
 import type { PrivacyAction } from '../main/privacy';
 import type { LibraryAction } from '../main/library';
 import brand from './brand.json';
@@ -5,6 +6,7 @@ export { brand };
 export const pages = [
   'newtab',
   'history',
+  'reading',
   'bookmarks',
   'downloads',
   'settings',
@@ -51,6 +53,7 @@ export type Action =
   | 'extensionList'
   | 'extensionAdd'
   | 'extensionRemove'
+  | ReadingAction
   | PrivacyAction
   | 'checkUpdates'
   | LibraryAction

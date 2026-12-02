@@ -20,6 +20,7 @@ export class Profile {
         'CREATE INDEX IF NOT EXISTS history_url ON history(url)',
         "CREATE TABLE IF NOT EXISTS bookmarks(id INTEGER PRIMARY KEY,url TEXT NOT NULL,title TEXT NOT NULL,folder TEXT NOT NULL DEFAULT '', UNIQUE(url,folder))",
         'CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)',
+        "CREATE TABLE IF NOT EXISTS reading(id INTEGER PRIMARY KEY,url TEXT NOT NULL UNIQUE,title TEXT NOT NULL,body TEXT NOT NULL,quote TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',finished INTEGER NOT NULL DEFAULT 0,saved INTEGER NOT NULL)",
         'CREATE TABLE IF NOT EXISTS folders(name TEXT PRIMARY KEY)',
       ].join(';'),
     );

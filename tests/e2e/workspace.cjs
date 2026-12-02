@@ -79,6 +79,51 @@ test(
       assert.equal(restored.tabs.find((t) => t.id === restored.active).group, 'Watersheds');
       await cmd('split', null);
       assert.equal((await bounds()).length, 1);
+      const guest = await findPage(app, base + '/a');
+      await guest.evaluate(() => {
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector('p'));
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      });
+      for (const [op, ext, magic] of [
+        ['pagePDF', 'pdf', '%PDF'],
+        ['pageImage', 'png', 'PNG'],
+      ]) {
+        const dest = path.join(dir, 'page.' + ext);
+        await app.evaluate(({ dialog }, p) => {
+          dialog.showSaveDialog = async () => ({ canceled: false, filePath: p });
+        }, dest);
+        await cmd(op);
+        assert.ok((await fs.readFile(dest)).subarray(0, 8).toString('ascii').includes(magic));
+      }
+      await cmd('captureArticle');
+      const desk = await findPage(app, brand.scheme + '://reading/');
+      await expect(desk.locator('.reading-text')).toContainText('Measured channel width');
+      await expect(desk.locator('blockquote')).toContainText('Measured channel width');
+      await desk.getByLabel('Article notes', { exact: true }).fill('Compare floodplain sections');
+      await desk.getByLabel('Mark as read').check();
+      const dest = path.join(dir, 'notes.md');
+      await app.evaluate(({ dialog }, p) => {
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath: p });
+      }, dest);
+      await desk.getByLabel('Export article and notes').click();
+      await expect
+        .poll(async () => await fs.readFile(dest, 'utf8').catch(() => ''))
+        .toContain('Compare floodplain sections');
+      await desk.getByLabel('Back to reading list').click();
+      await desk.getByLabel('Search saved articles').fill('floodplain');
+      await desk.getByLabel('Read River A').click();
+      await expect(desk.getByLabel('Article notes', { exact: true })).toHaveValue(
+        'Compare floodplain sections',
+      );
+      await cmd('private');
+      const other = () => app.windows().find((p) => p.url() === shellURL && p !== shell);
+      await expect.poll(() => !!other()).toBe(true);
+      assert.deepEqual(
+        await other().evaluate(() => window.browserUI.run('readingList', { q: '', offset: 0 })),
+        [],
+      );
     } finally {
       await app?.close();
       server.closeAllConnections();

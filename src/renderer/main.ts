@@ -230,7 +230,7 @@ function page() {
   };
   const nav = el('nav', '', 'newtab-links');
   nav.setAttribute('aria-label', 'Browser pages');
-  for (const p of ['bookmarks', 'history', 'downloads'] as const) {
+  for (const p of ['reading', 'bookmarks', 'history', 'downloads'] as const) {
     const label = p[0].toUpperCase() + p.slice(1);
     nav.append(button(label, label, () => run('navigate', internal(p))));
   }

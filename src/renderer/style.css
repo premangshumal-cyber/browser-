@@ -395,3 +395,36 @@ dialog > .row {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.reader {
+  max-width: 78ch;
+}
+.reader textarea {
+  width: min(100%, 48ch);
+  padding: 8px;
+  font: inherit;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.reader blockquote {
+  margin: 1.5em 0;
+  border-left: 3px solid var(--accent);
+  padding: 0 1em;
+  white-space: pre-wrap;
+}
+.reading-text {
+  font:
+    19px/1.65 Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+.reading-text[data-size='1'] {
+  font-size: 22px;
+}
+.reading-text[data-size='2'] {
+  font-size: 26px;
+}
+.reader small {
+  color: var(--muted);
+}

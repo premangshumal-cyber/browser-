@@ -1,3 +1,4 @@
+import { readingDesk } from './reading';
 import { brand, pages, internal, type Action, type Snapshot } from '../shared/model';
 import { engines } from '../shared/navigation';
 import type { Preferences } from '../shared/settings';
@@ -68,6 +69,10 @@ export async function management(root: HTMLElement, host: string) {
   };
   window.browserUI.onUpdate(theme);
   theme(await state());
+  if (host === 'reading') {
+    await readingDesk(body, (await state()).private);
+    return;
+  }
   if (host === 'history' || host === 'bookmarks') {
     await records(body, host);
     return;
