@@ -11,10 +11,28 @@ jobs:
     name: Test, install and launch on Windows
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      tested_commit: ${{ steps.source.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Select the source commit for the installer
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$(node -p 'require("./package.json").version')"
+          if [[ "$GITHUB_REF" == refs/heads/main && "$(git log -1 --format=%s)" == "release: $tag" ]]; then
+            published_ref=$(git ls-remote --refs origin "refs/tags/$tag")
+            if [[ -n "$published_ref" ]]; then
+              git fetch --no-tags --depth=1 origin "refs/tags/$tag"
+              tagged=$(git rev-parse 'FETCH_HEAD^{commit}')
+              git diff --quiet HEAD "$tagged" -- . ':(exclude).github/workflows/build.yml' || { echo "Existing tag and requested application source differ"; exit 1; }
+              git checkout --detach "$tagged"
+            fi
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
@@ -66,6 +84,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TESTED_COMMIT: ${{ needs.windows.outputs.tested_commit }}
         run: |
           set -euo pipefail
           tag="v$(node -p 'require("./package.json").version')"
@@ -80,7 +99,7 @@ jobs:
           test -s installer/latest.yml
           cd installer
           sha256sum -- *.exe > SHA256SUMS.txt
-          commit=$(git rev-parse HEAD)
+          commit="$TESTED_COMMIT"
           refs="repos/$GITHUB_REPOSITORY/git"
           existing=$(gh api "$refs/matching-refs/tags/$tag" | jq -r --arg tag "$tag" '.[] | select(.ref == ("refs/tags/" + $tag)) | .ref')
           if [[ -z "$existing" ]]; then
@@ -92,14 +111,27 @@ jobs:
           releases="repos/$GITHUB_REPOSITORY/releases"
           id=$(gh api --paginate "$releases" | jq -r --arg tag "$tag" '.[] | select(.tag_name == $tag) | .id')
           if [[ -z "$id" ]]; then
-            gh release create "$tag" --verify-tag --target "$commit" --title "$tag" --generate-notes --draft --repo "$GITHUB_REPOSITORY"
-          else
-            draft=$(gh api "$releases/$id" --jq .draft)
-            if [[ "$draft" == false ]]; then
-              echo "Release $tag is already published for $commit."
-              exit 0
-            fi
-            gh api --method PATCH "$releases/$id" -f "target_commitish=$commit" --silent
+            notes=$(gh api --method POST "$releases/generate-notes" -f "tag_name=$tag" -f "target_commitish=$commit" --jq .body)
+            id=$(gh api --method POST "$releases" -f "tag_name=$tag" -f "target_commitish=$commit" -f "name=$tag" -f "body=$notes" -F draft=true --jq .id)
           fi
-          gh release upload "$tag" *.exe *.exe.blockmap latest.yml SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
-          gh release edit "$tag" --draft=false --latest --repo "$GITHUB_REPOSITORY"
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "Release ID $id, verified source $commit"
+          draft=$(gh api "$releases/$id" --jq .draft)
+          if [[ "$draft" == false ]]; then
+            echo "Release $tag is already published."
+            exit 0
+          fi
+          gh api --method PATCH "$releases/$id" -f "target_commitish=$commit" --silent
+          for asset in *.exe *.exe.blockmap latest.yml SHA256SUMS.txt; do
+            existing_id=$(gh api "$releases/$id/assets?per_page=100" | jq -r --arg name "$asset" '.[] | select(.name == $name) | .id')
+            if [[ -n "$existing_id" ]]; then
+              gh api --method DELETE "$releases/assets/$existing_id" --silent
+            fi
+            name=$(jq -rn --arg name "$asset" '$name | @uri')
+            url="https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets?name=$name"
+            echo "Uploading $asset"
+            receipt=$(curl --fail-with-body --silent --show-error --header "Authorization: Bearer $GH_TOKEN" --header 'Content-Type: application/octet-stream' --data-binary "@$asset" "$url")
+            expected=$(sha256sum "$asset" | cut -d' ' -f1)
+            jq -e --arg digest "sha256:$expected" '.state == "uploaded" and .digest == $digest' <<< "$receipt" >/dev/null
+          done
+          gh api --method PATCH "$releases/$id" -F draft=false -f make_latest=true --jq .html_url
