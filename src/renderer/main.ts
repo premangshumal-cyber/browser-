@@ -1,3 +1,4 @@
+import { sitePanel } from './site-panel';
 import { tabSearch } from './tab-search';
 import { management } from './pages';
 import { brand, internal, type Snapshot } from '../shared/model';
@@ -49,6 +50,7 @@ function shell() {
   const back = button('←', 'Back', () => run('back')),
     forward = button('→', 'Forward', () => run('forward')),
     reload = button('↻', 'Reload or stop', () => run('reload'));
+  const protections = sitePanel();
   const star = button('☆', 'Bookmark page', () => run('star'));
   const bar = el('nav', '', 'bookbar');
   toolbar.append(
@@ -57,6 +59,7 @@ function shell() {
     reload,
     button('⌂', 'Home', () => run('home')),
     form,
+    protections.toggle,
     star,
     button('☰', 'Browser menu', () => run('menu')),
   );
@@ -127,7 +130,7 @@ function shell() {
         hide();
     }, 0),
   );
-  header.append(strip, toolbar, bar, suggestions, find, switcher.panel);
+  header.append(strip, toolbar, bar, suggestions, find, switcher.panel, protections.panel);
   root.append(header);
   new ResizeObserver(
     () => void run('layout', Math.ceil(header.getBoundingClientRect().height)),
@@ -137,6 +140,7 @@ function shell() {
   let dragId = '';
   function render(s: Snapshot) {
     switcher.update(s);
+    protections.update(s);
     applyTheme(s);
     const current = s.tabs.find((t) => t.id === s.active)!;
     if (last !== s.active || lastUrl !== current.url) {
@@ -158,7 +162,8 @@ function shell() {
         tab.draggable = true;
         tab.dataset.id = t.id;
         const select = button(
-          (t.group ? t.group + ' · ' : '') +
+          (t.container === 'Default' ? '' : t.container + ' · ') +
+            (t.group ? t.group + ' · ' : '') +
             (s.split.includes(t.id) ? '◧ ' : '') +
             (t.pinned ? '◆ ' : '') +
             (t.loading ? '◌ ' : '') +

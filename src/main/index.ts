@@ -1,3 +1,4 @@
+import { type Container } from '../shared/site';
 import { startUpdates } from './updates';
 import { recover, type SavedWindow } from './session-state';
 import { restoreExtensions } from './extensions';
@@ -46,6 +47,7 @@ let downloads: Downloads;
 function owner(wc: Electron.WebContents) {
   return [...windows].find((w) => w.tabs.some((t) => t.view?.webContents === wc));
 }
+const extraSessions = new WeakMap<Electron.Session, Map<Container, Electron.Session>>();
 let quitting = false;
 let timer: NodeJS.Timeout | undefined;
 function persist() {
@@ -62,8 +64,9 @@ function changed() {
   }, 250);
 }
 function openWindow(privateMode = false, previous?: SavedWindow) {
+  const partition = privateMode ? 'private-' + randomUUID() : 'persist:web';
   const ses = privateMode
-    ? session.fromPartition('private-' + randomUUID(), { cache: false })
+    ? session.fromPartition(partition, { cache: false })
     : session.fromPartition('persist:web');
   const db = privateMode ? new Profile(':memory:') : profile;
   if (privateMode) {
@@ -71,6 +74,23 @@ function openWindow(privateMode = false, previous?: SavedWindow) {
     secureSession(ses, db, owner);
   }
   const transfers = privateMode ? new Downloads(db, ses) : downloads;
+  let pool = extraSessions.get(ses);
+  if (!pool) {
+    pool = new Map();
+    extraSessions.set(ses, pool);
+  }
+  const sessions = pool;
+  const sessionFor = (name: Container) => {
+    if (name === 'Default') return ses;
+    let other = sessions.get(name);
+    if (!other) {
+      other = session.fromPartition(partition + '-' + name.toLowerCase(), { cache: !privateMode });
+      secureSession(other, db, owner);
+      transfers.attach(other);
+      sessions.set(name, other);
+    }
+    return other;
+  };
   const w = new Workspace(
     session.fromPartition('ui'),
     ses,
@@ -80,6 +100,7 @@ function openWindow(privateMode = false, previous?: SavedWindow) {
     privateMode,
     previous,
     privateMode ? () => {} : changed,
+    sessionFor,
   );
   windows.add(w);
   w.win.on('close', () => {
@@ -89,10 +110,13 @@ function openWindow(privateMode = false, previous?: SavedWindow) {
     windows.delete(w);
     if (!quitting && !privateMode) persist();
     if (privateMode) {
-      ses.webRequest.onBeforeRequest((_d, done) => done({ cancel: true }));
-      ses.setPermissionCheckHandler(() => false);
-      ses.setPermissionRequestHandler((_w, _perm, cb) => cb(false));
-      ses.removeAllListeners('will-download');
+      const all = [ses, ...sessions.values()];
+      for (const ses of all) {
+        ses.webRequest.onBeforeRequest((_d, done) => done({ cancel: true }));
+        ses.setPermissionCheckHandler(() => false);
+        ses.setPermissionRequestHandler((_w, _perm, cb) => cb(false));
+        ses.removeAllListeners('will-download');
+      }
       const finished = [...transfers.live.values()].map(
         (item) =>
           new Promise<void>((resolve) => {
@@ -101,7 +125,7 @@ function openWindow(privateMode = false, previous?: SavedWindow) {
           }),
       );
       void Promise.all(finished)
-        .then(() => ses.clearData())
+        .then(() => Promise.all(all.map((s) => s.clearData())))
         .catch(() => {})
         .finally(() => db.db.close());
     }

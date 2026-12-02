@@ -16,6 +16,11 @@ export class Downloads {
     db.prepare(
       "UPDATE downloads SET status='interrupted' WHERE status IN ('progressing','paused')",
     ).run();
+    this.attach(session);
+  }
+  attach(session: Session) {
+    const profile = this.profile,
+      db = profile.db;
     session.on('will-download', (_event, item) => {
       const id = randomUUID(),
         name = path.basename(item.getFilename()).replace(/[/\\:*?"<>|\x00-\x1f]/g, '_');

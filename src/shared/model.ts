@@ -1,3 +1,4 @@
+import type { Container } from './site';
 import type { ReadingAction } from './reading';
 import type { PrivacyAction } from '../main/privacy';
 import type { LibraryAction } from '../main/library';
@@ -37,6 +38,7 @@ export interface TabInfo {
   icon: string;
   discarded: boolean;
   group: string;
+  container: Container;
 }
 export interface Snapshot {
   tabs: TabInfo[];
@@ -57,6 +59,10 @@ export type Action =
   | PrivacyAction
   | 'checkUpdates'
   | LibraryAction
+  | 'container'
+  | 'copyClean'
+  | 'sitePanel'
+  | 'siteRule'
   | 'group'
   | 'split'
   | 'find'

@@ -1,3 +1,4 @@
+import { containers, isContainer, cleanLink, type Container } from '../shared/site';
 import { reading } from './reading';
 import { checkUpdates } from './updates';
 import type { SavedTab, SavedWindow } from './session-state';
@@ -10,6 +11,7 @@ import { Profile } from './database';
 import { resolveAddress } from '../shared/navigation';
 import {
   BrowserWindow,
+  clipboard,
   WebContentsView,
   Menu,
   nativeTheme,
@@ -58,6 +60,7 @@ export class Workspace {
     readonly privateMode = false,
     previous?: SavedWindow,
     readonly onChange: () => void = () => {},
+    readonly sessionFor: (name: Container) => Session = () => network,
   ) {
     this.win = new BrowserWindow({
       title: brand.name,
@@ -105,12 +108,13 @@ export class Workspace {
     return {
       active: this.tabs.findIndex((t) => t.id === this.active),
       split: this.split.map((id) => this.tabs.findIndex((t) => t.id === id)),
-      tabs: this.tabs.map(({ url, title, pinned, muted, group }) => ({
+      tabs: this.tabs.map(({ url, title, pinned, muted, group, container }) => ({
         url,
         title,
         pinned,
         muted,
         group,
+        container,
       })),
     };
   }
@@ -144,8 +148,8 @@ export class Workspace {
     return tab;
   }
   info(t: Tab): TabInfo {
-    const { id, url, title, icon, loading, pinned, muted, discarded, group } = t;
-    return { id, url, title, icon, loading, pinned, muted, discarded, group };
+    const { id, url, title, icon, loading, pinned, muted, discarded, group, container } = t;
+    return { id, url, title, icon, loading, pinned, muted, discarded, group, container };
   }
   state(): Snapshot {
     const t = this.tab;
@@ -222,6 +226,7 @@ export class Workspace {
       title: seed?.title || 'New tab',
       icon: '',
       group: seed?.group || '',
+      container: seed?.container || (!seed && this.active ? this.tab.container : 'Default'),
       pinned: seed?.pinned || false,
       muted: seed?.muted || false,
       loading: false,
@@ -306,7 +311,7 @@ export class Workspace {
     if (!t.view) {
       const v = new WebContentsView({
         webPreferences: {
-          session: trusted ? this.ui : this.network,
+          session: trusted ? this.ui : this.sessionFor(t.container),
           ...(trusted ? { preload: this.preload } : {}),
           sandbox: true,
           contextIsolation: true,
@@ -339,7 +344,7 @@ export class Workspace {
       wc.setAudioMuted(t.muted);
       wc.setWindowOpenHandler(({ url }) => {
         const safe = webURL(url);
-        if (!trusted && safe) this.create(safe);
+        if (!trusted && safe) this.create(safe, { ...t, url: safe, title: safe, pinned: false });
         return { action: 'deny' };
       });
       wc.on('will-frame-navigate', (e) => {
@@ -457,6 +462,20 @@ export class Workspace {
   }
   command(action: Action, value: unknown): unknown {
     switch (action) {
+      case 'copyClean':
+        clipboard.writeText(cleanLink(this.tab.url));
+        this.message('Copied link to clipboard.');
+        return;
+      case 'container': {
+        const r = record(value);
+        if (!isContainer(r.name)) throw new Error('Unknown container.');
+        const url = r.reopen === true && webURL(this.tab.url) ? this.tab.url : internal('newtab');
+        this.create(url, { url, title: url, pinned: false, muted: false, container: r.name });
+        break;
+      }
+      case 'sitePanel':
+      case 'siteRule':
+        return privacy(this, action, value);
       case 'captureArticle':
       case 'readingEntry':
       case 'readingList':
@@ -678,6 +697,18 @@ export class Workspace {
           })),
           { label: 'Print', click: () => this.command('print', undefined) },
           { label: 'View source', click: () => this.command('source', undefined) },
+          {
+            label: 'Open in container',
+            submenu: containers.map((name) => ({
+              label: name,
+              click: () => this.command('container', { name, reopen: true }),
+            })),
+          },
+          {
+            label: 'Copy clean link',
+            enabled: !!webURL(this.tab.url),
+            click: () => this.command('copyClean', undefined),
+          },
           { label: 'New private window', click: () => this.spawn(true) },
           { label: 'New tab', click: () => this.command('new', null) },
           { label: 'Restore closed tab', click: () => this.command('restore', null) },

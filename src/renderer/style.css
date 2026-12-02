@@ -428,3 +428,16 @@ dialog > .row {
 .reader small {
   color: var(--muted);
 }
+.site-panel {
+  padding: 8px 18px;
+  border-top: 1px solid var(--line);
+}
+.site-panel:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.site-panel span {
+  color: var(--muted);
+}

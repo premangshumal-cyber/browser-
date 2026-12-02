@@ -7,6 +7,7 @@ export interface Preferences {
   startup: 'newtab' | 'home' | 'restore';
   downloadPath: string;
   blocker: boolean;
+  gpc: boolean;
   httpsOnly: boolean;
   idleMinutes: number;
   bookmarkBar: boolean;
@@ -18,6 +19,7 @@ export const defaults: Preferences = {
   startup: 'restore',
   downloadPath: '',
   blocker: true,
+  gpc: true,
   httpsOnly: true,
   idleMinutes: 20,
   bookmarkBar: true,

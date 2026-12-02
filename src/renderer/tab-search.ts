@@ -1,3 +1,4 @@
+import { containers } from '../shared/site';
 import { button, el, run } from './dom';
 import { internal, pages, webURL, type Snapshot } from '../shared/model';
 
@@ -26,11 +27,19 @@ export function tabSearch() {
   group.onkeydown = (e) => {
     if (e.key === 'Enter') void submitGroup();
   };
+  const jar = el('select');
+  jar.setAttribute('aria-label', 'New tab container');
+  for (const name of containers) jar.append(el('option', name));
   tools.append(
     search,
     group,
     groups,
     button('Set group', 'Set group', submitGroup),
+    jar,
+    button('Open container', 'Open new container tab', () => {
+      close();
+      return run('container', { name: jar.value });
+    }),
     button('Close', 'Close tab search', close),
   );
   panel.append(tools, list);
@@ -50,7 +59,9 @@ export function tabSearch() {
     );
     const query = search.value.trim().toLowerCase();
     const items: HTMLElement[] = s.tabs
-      .filter((t) => [t.title, t.url, t.group].some((v) => v.toLowerCase().includes(query)))
+      .filter((t) =>
+        [t.title, t.url, t.group, t.container].some((v) => v.toLowerCase().includes(query)),
+      )
       .map((t) => {
         const item = el('div', '', 'row');
         item.append(
