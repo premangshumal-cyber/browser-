@@ -73,7 +73,7 @@ export async function reading(w: Workspace, action: ReadingAction, value: unknow
       wc = tab.view?.webContents,
       url = tab.url;
     const title = tab.title;
-    if (!wc || !webURL(url) || wc.session !== w.network || wc.getURL() !== url)
+    if (!wc || !webURL(url) || wc.session !== w.sessionFor(tab.container) || wc.getURL() !== url)
       throw new Error('Open a web page first.');
     const frame = wc.mainFrame;
     const current = () =>

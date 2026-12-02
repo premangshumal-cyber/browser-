@@ -1,3 +1,5 @@
+import { containers } from '../shared/site';
+import { webURL } from '../shared/model';
 import { ElectronBlocker } from '@ghostery/adblocker-electron';
 import { app, dialog, type Session, type WebContents } from 'electron';
 import { readFile, writeFile, rename, stat } from 'node:fs/promises';
@@ -58,6 +60,14 @@ async function refresh() {
   blocker = next;
   extended = true;
 }
+const counts = new WeakMap<WebContents, { site: string; blocked: number }>();
+function webOrigin(url: string) {
+  const safe = webURL(url);
+  return safe ? new URL(safe).origin : '';
+}
+function siteRules(p: Profile) {
+  return p.read<Record<string, 'on' | 'off'>>('siteRules', {});
+}
 const kinds = ['camera', 'microphone', 'location', 'notifications'];
 function origin(raw: string) {
   try {
@@ -96,11 +106,34 @@ export function secureSession(
       done({ redirectURL: details.url.replace(/^http:/, 'https:') });
       return;
     }
-    if (p.read('blocker', true) && /^https?:/.test(details.url)) {
-      blocker.onBeforeRequest(details, done);
+    const wc = details.webContents;
+    const site = webOrigin(
+      details.resourceType === 'mainFrame'
+        ? details.url
+        : wc && !wc.isDestroyed()
+          ? wc.getURL()
+          : '',
+    );
+    if (wc && details.resourceType === 'mainFrame') counts.set(wc, { site, blocked: 0 });
+    const mode = siteRules(p)[site];
+    if (
+      (mode === 'on' || (mode !== 'off' && p.read('blocker', true))) &&
+      /^https?:/.test(details.url)
+    ) {
+      blocker.onBeforeRequest(details, (result) => {
+        if (result?.cancel && wc) {
+          const count = counts.get(wc);
+          if (count && count.site === site) count.blocked++;
+        }
+        done(result);
+      });
       return;
     }
     done({});
+  });
+  ses.webRequest.onBeforeSendHeaders((d, done) => {
+    if (p.read('gpc', true) && /^https?:/.test(d.url)) d.requestHeaders['Sec-GPC'] = '1';
+    done({ requestHeaders: d.requestHeaders });
   });
   ses.setPermissionCheckHandler((wc, perm, requesting, d) => {
     const site = origin(requesting),
@@ -170,9 +203,38 @@ export function secureSession(
   });
 }
 export type PrivacyAction =
-  'permissions' | 'setPermission' | 'clearData' | 'filters' | 'refreshFilters';
+  | 'sitePanel'
+  | 'siteRule'
+  | 'permissions'
+  | 'setPermission'
+  | 'clearData'
+  | 'filters'
+  | 'refreshFilters';
 export async function privacy(w: Workspace, action: PrivacyAction, value: unknown) {
   const db = w.profile.db;
+  if (action === 'sitePanel' || action === 'siteRule') {
+    const site = webOrigin(w.tab.url),
+      rules = siteRules(w.profile);
+    if (!site) throw new Error('Open a web page to see its protections.');
+    if (action === 'siteRule') {
+      const r = record(value);
+      if (r.origin !== site || !['default', 'on', 'off'].includes(string(r.mode, 10)))
+        throw new Error('The active site changed.');
+      const next = { ...rules };
+      if (r.mode === 'default') delete next[site];
+      else next[site] = r.mode as 'on' | 'off';
+      w.profile.write('siteRules', next);
+      return;
+    }
+    const wc = w.tab.view?.webContents;
+    const count = wc && counts.get(wc);
+    return {
+      site,
+      mode: rules[site] || 'default',
+      blocked: count?.site === site ? count.blocked : 0,
+      global: w.profile.read('blocker', true),
+    };
+  }
   if (action === 'permissions')
     return db.prepare('SELECT * FROM permissions ORDER BY origin,kind').all();
   if (action === 'filters')
@@ -199,8 +261,15 @@ export async function privacy(w: Workspace, action: PrivacyAction, value: unknow
   }
   if (action === 'clearData') {
     const from = since(r.hours);
-    if (r.siteData === true) await w.network.clearStorageData();
-    if (r.cache === true) await w.network.clearCache();
+    if (r.siteData === true || r.cache === true) {
+      for (const name of containers) {
+        const ses = w.sessionFor(name);
+        if (r.siteData === true) await ses.clearStorageData();
+        if (r.cache === true) await ses.clearCache();
+      }
+    }
+    if (r.rules === true) w.profile.write('siteRules', {});
+    if (r.reading === true) db.exec('DELETE FROM reading');
     if (r.history === true) w.profile.clearSince(from);
     if (r.downloads === true)
       db.prepare(

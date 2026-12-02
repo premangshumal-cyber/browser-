@@ -385,6 +385,7 @@ async function settings(body: HTMLElement) {
   );
   toggle('Show bookmarks bar', 'bookmarkBar');
   toggle('Block ads and trackers', 'blocker');
+  toggle('Send Global Privacy Control header', 'gpc');
   toggle('HTTPS-only browsing', 'httpsOnly');
   const minutes = input('Idle time', String(p.idleMinutes));
   minutes.type = 'number';
@@ -463,6 +464,8 @@ async function privacySettings(body: HTMLElement) {
     siteData: 'Cookies and site storage (all time)',
     cache: 'Cached files (all time)',
     permissions: 'Site permissions (all time)',
+    rules: 'Site blocking exceptions (all time)',
+    reading: 'Saved articles and notes (all time)',
   })) {
     const c = el('input');
     c.type = 'checkbox';

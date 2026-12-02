@@ -1,3 +1,4 @@
+import { isContainer, type Container } from '../shared/site';
 import { webURL, pageOf } from '../shared/model';
 export interface SavedTab {
   url: string;
@@ -5,6 +6,7 @@ export interface SavedTab {
   pinned: boolean;
   muted: boolean;
   group?: string;
+  container?: Container;
 }
 export interface SavedWindow {
   active: number;
@@ -28,6 +30,7 @@ export function recover(raw: unknown): SavedWindow[] {
       .map((t: SavedTab) => ({
         url: t.url,
         title: typeof t.title === 'string' ? t.title.slice(0, 512) : t.url,
+        container: isContainer(t.container) ? t.container : 'Default',
         pinned: t.pinned === true,
         muted: t.muted === true,
         group: typeof t.group === 'string' ? t.group.trim().slice(0, 48) : '',

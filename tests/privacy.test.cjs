@@ -7,6 +7,7 @@ test('network policy composes upgrades with offline filters and honours both tog
   let intercept, check;
   const session = {
     webRequest: {
+      onBeforeSendHeaders() {},
       onBeforeRequest(fn) {
         intercept = fn;
       },
@@ -17,10 +18,18 @@ test('network policy composes upgrades with offline filters and honours both tog
     setPermissionRequestHandler() {},
   };
   secureSession(session, profile, () => undefined);
+  const wc = { getURL: () => 'https://example.org/', isDestroyed: () => false };
   const request = (url, resourceType = 'script') => {
     let result;
     intercept(
-      { id: 1, url, resourceType, referrer: 'https://example.org/', webContentsId: 3 },
+      {
+        id: 1,
+        url,
+        resourceType,
+        webContents: wc,
+        referrer: 'https://example.org/',
+        webContentsId: 3,
+      },
       (r) => {
         result = r;
       },
@@ -30,6 +39,12 @@ test('network policy composes upgrades with offline filters and honours both tog
   try {
     assert.equal(request('http://example.org/file').redirectURL, 'https://example.org/file');
     assert.equal(request('https://doubleclick.net/track.js').cancel, true);
+    profile.write('siteRules', { 'https://example.org': 'off' });
+    assert.deepEqual(request('https://doubleclick.net/track.js'), {});
+    profile.write('siteRules', { 'https://example.org': 'on' });
+    profile.write('blocker', false);
+    assert.equal(request('https://doubleclick.net/track.js').cancel, true);
+    profile.write('siteRules', {});
     profile.write('blocker', false);
     assert.deepEqual(request('https://doubleclick.net/track.js'), {});
     assert.ok(request('http://example.org/', 'mainFrame').redirectURL);

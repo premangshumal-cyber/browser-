@@ -36,7 +36,7 @@ export function savePref(p: Profile, key: unknown, v: unknown) {
   if (Object.hasOwn(options, k) && options[k].includes(string(v, 32))) p.write(k, v);
   else if (k === 'homepage' && (v === internal('newtab') || webURL(string(v)))) p.write(k, v);
   else if (k === 'idleMinutes') p.write(k, integer(v, 0, 1440));
-  else if (['blocker', 'httpsOnly', 'bookmarkBar'].includes(k) && typeof v === 'boolean')
+  else if (['blocker', 'httpsOnly', 'bookmarkBar', 'gpc'].includes(k) && typeof v === 'boolean')
     p.write(k, v);
   else throw new Error('Invalid preference.');
 }
