@@ -59,8 +59,13 @@ export async function management(root: HTMLElement, host: string) {
   root.append(wrapper);
   document.title = title(host);
   body.append(el('h1', title(host)));
-  const theme = (s: Snapshot) =>
-    (document.documentElement.dataset.theme = s.dark ? 'dark' : 'light');
+  const theme = (s: Snapshot) => {
+    document.documentElement.dataset.theme = s.dark ? 'dark' : 'light';
+    document.documentElement.style.setProperty(
+      '--accent',
+      s.dark ? brand.darkAccent : brand.accent,
+    );
+  };
   window.browserUI.onUpdate(theme);
   theme(await state());
   if (host === 'history' || host === 'bookmarks') {

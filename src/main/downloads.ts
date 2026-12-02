@@ -21,7 +21,7 @@ export class Downloads {
         name = path.basename(item.getFilename()).replace(/[/\\:*?"<>|\x00-\x1f]/g, '_');
       item.setSaveDialogOptions({
         defaultPath: path.join(
-          profile.read('downloadPath', app.getPath('downloads')),
+          profile.read('downloadPath', app.getPath('downloads')) || app.getPath('downloads'),
           name || 'download',
         ),
       });
@@ -61,9 +61,14 @@ export class Downloads {
       return;
     }
     if (!item) throw new Error('This transfer has finished.');
-    if (op === 'pause') item.pause();
-    else if (op === 'resume' && item.canResume()) item.resume();
-    else if (op === 'cancel') item.cancel();
+    if (op === 'pause' || op === 'resume') {
+      if (op === 'pause') item.pause();
+      else if (item.isPaused() || item.canResume()) item.resume();
+      else throw new Error('This transfer cannot resume.');
+      this.profile.db
+        .prepare('UPDATE downloads SET status=? WHERE id=?')
+        .run(item.isPaused() ? 'paused' : item.getState(), id);
+    } else if (op === 'cancel') item.cancel();
     else throw new Error('The transfer cannot perform this action.');
   }
 }

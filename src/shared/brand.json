@@ -2,5 +2,7 @@
   "name": "Rill",
   "scheme": "rill",
   "appId": "io.github.premangshumal.rill",
-  "accent": "#18645c"
+  "accent": "#18645c",
+  "darkAccent": "#9bd7b9",
+  "mark": "≈"
 }

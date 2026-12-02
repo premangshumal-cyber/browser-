@@ -342,3 +342,24 @@ dialog::backdrop {
 dialog > .row {
   margin-top: 18px;
 }
+
+.mode {
+  font-size: 12px;
+  color: var(--accent);
+  margin-right: 4px;
+}
+.mode:empty {
+  display: none;
+}
+.newtab-links {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.newtab-links button {
+  font-size: 14px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}

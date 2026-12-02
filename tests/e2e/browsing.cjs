@@ -27,9 +27,19 @@ test(
   { timeout: 120000 },
   async () => {
     const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'rill-browse-'));
-    const server = http.createServer((_req, res) => {
+    const server = http.createServer((req, res) => {
+      if (req.url === '/download') {
+        res.writeHead(200, {
+          'Content-Disposition': 'attachment; filename="river.txt"',
+          'Content-Type': 'application/octet-stream',
+        });
+        res.end('water');
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end('<!doctype html><title>River atlas</title><h1>River atlas</h1>');
+      res.end(
+        '<!doctype html><title>River atlas</title><h1>River atlas</h1><p>River reach</p><a href="/download">Download sample</a>',
+      );
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const base = 'http://127.0.0.1:' + server.address().port,
@@ -62,6 +72,33 @@ test(
         await guest.evaluate(() => [typeof window.browserUI, typeof require, typeof process]),
         ['undefined', 'undefined', 'undefined'],
       );
+      await shell.evaluate(() => window.browserUI.run('find', { q: 'River', next: false }));
+      await expect(shell.locator('.findbox span')).toHaveText('1 / 2');
+      await shell.evaluate(() => window.browserUI.run('find', { q: 'River', next: true }));
+      await expect(shell.locator('.findbox span')).toHaveText('2 / 2');
+      await shell.evaluate(() => window.browserUI.run('stopFind'));
+      const dest = path.join(profile, 'river.txt');
+      await app.evaluate(({ session }, file) => {
+        session
+          .fromPartition('persist:web')
+          .once('will-download', (_event, item) => item.setSavePath(file));
+      }, dest);
+      await guest.getByRole('link', { name: 'Download sample' }).click();
+      await expect
+        .poll(() =>
+          shell.evaluate(() => window.browserUI.run('downloads').then((r) => r[0]?.status)),
+        )
+        .toBe('completed');
+      assert.equal(await fs.readFile(dest, 'utf8'), 'water');
+      await shell.evaluate(() => window.browserUI.run('source'));
+      await expect
+        .poll(() =>
+          shell.evaluate(() =>
+            window.browserUI.run('state').then((s) => s.tabs.find((t) => t.id === s.active).url),
+          ),
+        )
+        .toBe('view-source:' + fixture);
+      await shell.evaluate(() => window.browserUI.run('close'));
       await shell.getByRole('button', { name: 'Bookmark page', exact: true }).click();
       await expect(shell.locator('.bookbar button')).toHaveText('River atlas');
       await shell.locator('.tab.selected .tab-close').click();

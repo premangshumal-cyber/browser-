@@ -25,11 +25,14 @@ export class Profile {
     );
   }
   read<T>(key: string, fallback: T): T {
-    if (this.values.has(key)) return this.values.get(key) as T;
+    if (this.values.has(key)) return (this.values.get(key) as T | undefined) ?? fallback;
     const row = this.db.prepare('SELECT value FROM settings WHERE key=?').get(key) as
       { value: string } | undefined;
     try {
-      if (!row) return fallback;
+      if (!row) {
+        this.values.set(key, undefined);
+        return fallback;
+      }
       const result = JSON.parse(row.value);
       this.values.set(key, result);
       return result;

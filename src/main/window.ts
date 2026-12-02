@@ -429,7 +429,7 @@ export class Workspace {
         if (q)
           this.tab.view?.webContents.findInPage(q, {
             forward: r.forward !== false,
-            findNext: r.next === true,
+            findNext: r.next !== true,
           });
         break;
       }

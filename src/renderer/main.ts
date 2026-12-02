@@ -4,15 +4,21 @@ import { el, run, button, state, report } from './dom';
 import './style.css';
 const root = document.querySelector('main')!;
 const host = location.hostname;
+const applyTheme = (s: Snapshot) => {
+  document.documentElement.dataset.theme = s.dark ? 'dark' : 'light';
+  document.documentElement.style.setProperty('--accent', s.dark ? brand.darkAccent : brand.accent);
+};
 function shell() {
   const header = el('header'),
     strip = el('div', '', 'strip'),
     tabs = el('div', '', 'tabs'),
     toolbar = el('div', '', 'toolbar');
-  const mark = el('span', '≈', 'mark');
+  const mark = el('span', brand.mark, 'mark');
   mark.title = brand.name;
+  const mode = el('strong', '', 'mode');
   strip.append(
     mark,
+    mode,
     tabs,
     button('+', 'New tab', () => run('new')),
     el('span', '', 'drag'),
@@ -123,7 +129,7 @@ function shell() {
     lastUrl = '';
   let dragId = '';
   function render(s: Snapshot) {
-    document.documentElement.dataset.theme = s.dark ? 'dark' : 'light';
+    applyTheme(s);
     const current = s.tabs.find((t) => t.id === s.active)!;
     if (last !== s.active || lastUrl !== current.url) {
       address.value = current.url === internal('newtab') ? '' : current.url;
@@ -133,7 +139,8 @@ function shell() {
     star.textContent = s.starred ? '★' : '☆';
     bar.replaceChildren(...s.bar.map((b) => button(b.title, b.url, () => run('navigate', b.url))));
     mark.title = s.private ? 'Private window' : brand.name;
-    mark.textContent = s.private ? '◐' : '≈';
+    mark.textContent = brand.mark;
+    mode.textContent = s.private ? 'Private' : '';
     back.disabled = !s.back;
     forward.disabled = !s.forward;
     reload.textContent = current.loading ? '×' : '↻';
@@ -197,7 +204,7 @@ function shell() {
 }
 function page() {
   const wrap = el('section', '', 'landing');
-  wrap.append(el('div', '≈', 'logo'), el('h1', brand.name));
+  wrap.append(el('div', brand.mark, 'logo'), el('h1', brand.name));
   const form = el('form', '', 'searchbox'),
     input = el('input');
   input.placeholder = 'Search or enter address';
@@ -210,11 +217,16 @@ function page() {
     e.preventDefault();
     void run('navigate', input.value);
   };
-  wrap.append(form);
+  const nav = el('nav', '', 'newtab-links');
+  nav.setAttribute('aria-label', 'Browser pages');
+  for (const p of ['bookmarks', 'history', 'downloads'] as const) {
+    const label = p[0].toUpperCase() + p.slice(1);
+    nav.append(button(label, label, () => run('navigate', internal(p))));
+  }
+  wrap.append(form, nav);
   root.append(wrap);
   document.title = 'New tab';
-  const theme = (s: Snapshot) =>
-    (document.documentElement.dataset.theme = s.dark ? 'dark' : 'light');
+  const theme = applyTheme;
   window.browserUI.onUpdate(theme);
   void state().then(theme).catch(report);
 }
