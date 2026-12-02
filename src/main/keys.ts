@@ -30,6 +30,7 @@ export function bindKeys(w: Workspace, wc: WebContents) {
     };
     const commands: Record<string, () => unknown> = {
       'Mod+Shift+a': () => w.focus('tabs'),
+      'Mod+Alt+p': () => w.command('video', 0),
       'Mod+l': () => w.focus('address'),
       'Mod+f': () => w.focus('find'),
       'Mod+h': () => w.create(internal('history')),

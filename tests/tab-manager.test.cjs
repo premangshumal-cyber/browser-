@@ -60,3 +60,29 @@ test('idle discard keeps active, pinned and edited tabs', () => {
     ['idle'],
   );
 });
+
+test('manual sleeping releases an eligible renderer and rejects a visible tab', () => {
+  const w = Object.create(Workspace.prototype);
+  const wc = {
+    isLoading: () => false,
+    isCurrentlyAudible: () => false,
+    isBeingCaptured: () => false,
+    isDevToolsOpened: () => false,
+  };
+  const a = { id: 'a', view: { webContents: wc } },
+    b = { id: 'b', view: { webContents: wc } };
+  Object.assign(w, {
+    tabs: [a, b],
+    active: 'a',
+    split: [],
+    downloads: { live: new Map() },
+    emit() {},
+    dispose(t) {
+      t.view = undefined;
+    },
+  });
+  assert.throws(() => w.command('sleepTab', 'a'), /Visible/);
+  w.command('sleepTab', 'b');
+  assert.equal(b.view, undefined);
+  assert.equal(b.discarded, true);
+});

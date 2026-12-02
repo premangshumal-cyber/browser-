@@ -1,3 +1,4 @@
+import { pageMenu, video } from './page-tools';
 import { desks } from './desks';
 import { containers, isContainer, cleanLink, type Container } from '../shared/site';
 import { reading } from './reading';
@@ -12,6 +13,7 @@ import { Profile } from './database';
 import { resolveAddress } from '../shared/navigation';
 import {
   BrowserWindow,
+  app,
   clipboard,
   WebContentsView,
   Menu,
@@ -40,6 +42,7 @@ interface Tab extends TabInfo {
   trail: string[];
   cursor: number;
   edited: boolean;
+  mediaPlaying: boolean;
   lastUsed: number;
   error: string;
 }
@@ -122,29 +125,35 @@ export class Workspace {
       })),
     };
   }
+  retention(t: Tab) {
+    const wc = t.view?.webContents;
+    if (!wc) return 'Sleeping';
+    if (t.id === this.active || this.split?.includes(t.id)) return 'Visible';
+    if (t.pinned) return 'Pinned';
+    if (t.edited) return 'Typed input';
+    if (this.downloads.live.size) return 'Download in progress';
+    if (wc.isLoading()) return 'Loading';
+    if (wc.isBeingCaptured()) return 'Capture in progress';
+    if (t.mediaPlaying || wc.isCurrentlyAudible()) return 'Playing media';
+    if (wc.isDevToolsOpened()) return 'Developer tools open';
+    return '';
+  }
+  sleep(t: Tab) {
+    this.dispose(t);
+    t.discarded = true;
+    t.loading = false;
+  }
   discardIdle(now = Date.now()) {
     const minutes = this.profile.read('idleMinutes', 20);
     if (!minutes || this.downloads.live.size) return;
+    let changed = false;
     for (const t of this.tabs) {
-      const wc = t.view?.webContents;
-      if (
-        !wc ||
-        t.id === this.active ||
-        this.split?.includes(t.id) ||
-        t.pinned ||
-        t.edited ||
-        now - t.lastUsed < minutes * 60000 ||
-        wc.isLoading() ||
-        wc.isCurrentlyAudible() ||
-        wc.isBeingCaptured() ||
-        wc.isDevToolsOpened()
-      )
-        continue;
-      this.dispose(t);
-      t.discarded = true;
-      t.loading = false;
-      this.emit();
+      if (now - t.lastUsed >= minutes * 60000 && !this.retention(t)) {
+        this.sleep(t);
+        changed = true;
+      }
     }
+    if (changed) this.emit();
   }
   get tab() {
     const tab = this.tabs.find((t) => t.id === this.active);
@@ -241,6 +250,7 @@ export class Workspace {
       trail: [url],
       cursor: 0,
       edited: false,
+      mediaPlaying: false,
       lastUsed: Date.now(),
       error: '',
     };
@@ -330,6 +340,13 @@ export class Workspace {
       t.view = v;
       const wc = v.webContents;
       bindKeys(this, wc);
+      wc.on('media-started-playing', () => {
+        if (t.view === v) t.mediaPlaying = true;
+      });
+      wc.on('media-paused', () => {
+        if (t.view === v) t.mediaPlaying = false;
+      });
+      if (!trusted) wc.on('context-menu', (_event, params) => pageMenu(this, wc, params));
       wc.on('focus', () => {
         if (this.split.includes(t.id) && this.active !== t.id && t.view === v) {
           this.active = t.id;
@@ -377,6 +394,7 @@ export class Workspace {
       };
       wc.on('did-navigate', (_e, next) => {
         t.edited = false;
+        t.mediaPlaying = false;
         commit(next);
       });
       wc.on('did-navigate-in-page', (_e, next, main) => {
@@ -469,6 +487,32 @@ export class Workspace {
   }
   command(action: Action, value: unknown): unknown {
     switch (action) {
+      case 'video':
+        return video(this, value);
+      case 'tabMetrics': {
+        const metrics = new Map(app.getAppMetrics().map((m) => [m.pid, m]));
+        return this.tabs.map((t) => {
+          const pid = t.view?.webContents.getOSProcessId() || 0;
+          const m = metrics.get(pid);
+          return {
+            id: t.id,
+            title: t.title,
+            url: t.url,
+            pid,
+            workingSet: m?.memory.workingSetSize ?? null,
+            retained: this.retention(t),
+          };
+        });
+      }
+      case 'sleepTab': {
+        const t = this.tabs.find((t) => t.id === string(value, 64));
+        if (!t) throw new Error('Tab was closed.');
+        const reason = this.retention(t);
+        if (reason) throw new Error('Tab kept in memory: ' + reason);
+        this.sleep(t);
+        this.emit();
+        break;
+      }
       case 'deskSave':
       case 'deskOpen':
       case 'deskList':
@@ -688,6 +732,7 @@ export class Workspace {
             [
               'reading',
               'workspaces',
+              'performance',
               'history',
               'bookmarks',
               'downloads',
@@ -715,6 +760,24 @@ export class Workspace {
               void reading(this, action, undefined).catch((e) => this.message(String(e)));
             },
           })),
+          {
+            label: 'Video',
+            enabled: !!webURL(this.tab.url),
+            submenu: [
+              {
+                label: 'Picture-in-picture',
+                click: () => {
+                  void video(this, 0).catch((e) => this.message(String(e)));
+                },
+              },
+              ...[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => ({
+                label: rate + '× playback',
+                click: () => {
+                  void video(this, rate).catch((e) => this.message(String(e)));
+                },
+              })),
+            ],
+          },
           { label: 'Print', click: () => this.command('print', undefined) },
           { label: 'View source', click: () => this.command('source', undefined) },
           {

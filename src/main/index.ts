@@ -14,6 +14,7 @@ import { installUIProtocol, registerScheme } from './protocol';
 import { Workspace } from './window';
 const allowed: Record<string, string[]> = {
   newtab: [],
+  performance: ['tabMetrics', 'sleepTab'],
   workspaces: ['deskList', 'deskOpen', 'deskRemove', 'deskImport', 'deskExport'],
   reading: ['readingList', 'readingEntry', 'readingUpdate', 'readingDelete', 'readingExport'],
   history: ['history', 'removeVisit', 'clearHistory'],

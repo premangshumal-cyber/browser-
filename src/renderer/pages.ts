@@ -70,6 +70,51 @@ export async function management(root: HTMLElement, host: string) {
   };
   window.browserUI.onUpdate(theme);
   theme(await state());
+  if (host === 'performance') {
+    const list = el('section', '', 'list');
+    async function refresh() {
+      const metrics = await call<
+        {
+          id: string;
+          title: string;
+          url: string;
+          pid: number;
+          workingSet: number | null;
+          retained: string;
+        }[]
+      >('tabMetrics');
+      list.replaceChildren(
+        ...metrics.map((m) => {
+          const info = el('div', '', 'details');
+          info.append(el('strong', m.title), el('small', m.url));
+          const memory = m.workingSet === null ? '—' : Math.round(m.workingSet / 1024) + ' MiB';
+          const item = row(
+            info,
+            el('span', m.pid ? 'PID ' + m.pid + ' · ' + memory : 'No renderer'),
+          );
+          if (m.retained) item.append(el('small', m.retained));
+          else
+            item.append(
+              button('Sleep tab', 'Sleep ' + m.title, async () => {
+                await call('sleepTab', m.id);
+                await refresh();
+              }),
+            );
+          return item;
+        }),
+      );
+    }
+    body.append(
+      el(
+        'p',
+        'Memory is the working set of the renderer process. Tabs with the same process ID share that measurement. Sleeping a tab releases its live page and keeps its address.',
+      ),
+      button('Refresh', 'Refresh tab metrics', refresh),
+      list,
+    );
+    await refresh();
+    return;
+  }
   if (host === 'workspaces') {
     await workspaceList(body, (await state()).private);
     return;

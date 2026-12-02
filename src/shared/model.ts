@@ -10,6 +10,7 @@ export const pages = [
   'history',
   'reading',
   'workspaces',
+  'performance',
   'bookmarks',
   'downloads',
   'settings',
@@ -68,6 +69,9 @@ export type Action =
   | 'sitePanel'
   | 'siteRule'
   | 'group'
+  | 'video'
+  | 'tabMetrics'
+  | 'sleepTab'
   | 'splitRatio'
   | 'split'
   | 'find'
