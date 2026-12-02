@@ -109,10 +109,12 @@ jobs:
           [[ "$resolved" == "$commit" ]] || { echo "Tag $tag already identifies another commit"; exit 1; }
 
           releases="repos/$GITHUB_REPOSITORY/releases"
-          id=$(gh api --paginate "$releases" | jq -r --arg tag "$tag" '.[] | select(.tag_name == $tag) | .id')
+          echo "Finding the release record for $tag"
+          records=$(gh api --paginate "$releases" | jq -s 'add // []')
+          id=$(jq -r --arg tag "$tag" --arg sha "$commit" '[.[] | select(.tag_name == $tag or (.draft and .name == $tag and .target_commitish == $sha and (.tag_name | startswith("untagged-")) and .author.login == "github-actions[bot]"))] | if length > 1 then error("Ambiguous release records") else (.[0].id // empty) end' <<< "$records")
           if [[ -z "$id" ]]; then
-            notes=$(gh api --method POST "$releases/generate-notes" -f "tag_name=$tag" -f "target_commitish=$commit" --jq .body)
-            id=$(gh api --method POST "$releases" -f "tag_name=$tag" -f "target_commitish=$commit" -f "name=$tag" -f "body=$notes" -F draft=true --jq .id)
+            echo "Creating the draft for the verified tag"
+            id=$(gh api --method POST "$releases" -f "tag_name=$tag" -f "name=$tag" -F body=@../CHANGELOG.md -F draft=true --jq .id)
           fi
           [[ "$id" =~ ^[0-9]+$ ]]
           echo "Release ID $id, verified source $commit"
@@ -121,7 +123,6 @@ jobs:
             echo "Release $tag is already published."
             exit 0
           fi
-          gh api --method PATCH "$releases/$id" -f "target_commitish=$commit" --silent
           for asset in *.exe *.exe.blockmap latest.yml SHA256SUMS.txt; do
             existing_id=$(gh api "$releases/$id/assets?per_page=100" | jq -r --arg name "$asset" '.[] | select(.name == $name) | .id')
             if [[ -n "$existing_id" ]]; then
@@ -134,4 +135,5 @@ jobs:
             expected=$(sha256sum "$asset" | cut -d' ' -f1)
             jq -e --arg digest "sha256:$expected" '.state == "uploaded" and .digest == $digest' <<< "$receipt" >/dev/null
           done
-          gh api --method PATCH "$releases/$id" -F draft=false -f make_latest=true --jq .html_url
+          echo "Publishing verified assets for $tag"
+          gh api --method PATCH "$releases/$id" -f "tag_name=$tag" -F draft=false -f make_latest=true --jq .html_url
