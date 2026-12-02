@@ -80,10 +80,26 @@ jobs:
           test -s installer/latest.yml
           cd installer
           sha256sum -- *.exe > SHA256SUMS.txt
-          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes --draft --repo "$GITHUB_REPOSITORY"
+          commit=$(git rev-parse HEAD)
+          refs="repos/$GITHUB_REPOSITORY/git"
+          existing=$(gh api "$refs/matching-refs/tags/$tag" | jq -r --arg tag "$tag" '.[] | select(.ref == ("refs/tags/" + $tag)) | .ref')
+          if [[ -z "$existing" ]]; then
+            gh api --method POST "$refs/refs" -f "ref=refs/tags/$tag" -f "sha=$commit" --silent
           fi
-          existing=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha 2>/dev/null || true)
-          [[ -z "$existing" || "$existing" == "$GITHUB_SHA" ]]
+          resolved=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)
+          [[ "$resolved" == "$commit" ]] || { echo "Tag $tag already identifies another commit"; exit 1; }
+
+          releases="repos/$GITHUB_REPOSITORY/releases"
+          id=$(gh api --paginate "$releases" | jq -r --arg tag "$tag" '.[] | select(.tag_name == $tag) | .id')
+          if [[ -z "$id" ]]; then
+            gh release create "$tag" --verify-tag --target "$commit" --title "$tag" --generate-notes --draft --repo "$GITHUB_REPOSITORY"
+          else
+            draft=$(gh api "$releases/$id" --jq .draft)
+            if [[ "$draft" == false ]]; then
+              echo "Release $tag is already published for $commit."
+              exit 0
+            fi
+            gh api --method PATCH "$releases/$id" -f "target_commitish=$commit" --silent
+          fi
           gh release upload "$tag" *.exe *.exe.blockmap latest.yml SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
           gh release edit "$tag" --draft=false --latest --repo "$GITHUB_REPOSITORY"
