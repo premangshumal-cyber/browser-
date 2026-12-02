@@ -30,18 +30,21 @@
     "build": "npm run compile",
     "lint": "tsc --noEmit && prettier --check .",
     "format": "prettier --write .",
-    "test": "node --test tests/*.test.cjs",
-    "smoke": "node --test tests/smoke.cjs"
+    "test": "npm run test:unit && npm run test:e2e",
+    "smoke": "node --test tests/smoke.cjs",
+    "test:unit": "node --test tests/*.test.cjs",
+    "test:e2e": "node --test tests/e2e/*.cjs"
   },
   "engines": {
     "node": ">=24.14 <25"
   },
   "overrides": {
-    "app-builder-lib": {
-      "minimatch": "11.0.10"
-    },
-    "@electron/universal": {
-      "minimatch": "11.0.10"
-    }
+    "minimatch@>=7 <11.0.8": "11.0.10",
+    "tar@<8.0.2": "8.0.5"
+  },
+  "allowScripts": {
+    "better-sqlite3": false,
+    "electron-winstaller": true,
+    "esbuild": true
   }
 }
