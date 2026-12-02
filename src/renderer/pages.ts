@@ -110,6 +110,13 @@ export async function management(root: HTMLElement, host: string) {
     return;
   }
   if (host === 'about') {
+    const status = el('p');
+    body.append(
+      button('Check for updates', 'Check for updates', async () => {
+        status.textContent = await call<string>('checkUpdates');
+      }),
+      status,
+    );
     const a = await call<{ version: string; engine: string; runtime: string }>('about');
     body.append(
       el('h2', brand.name + ' ' + a.version),

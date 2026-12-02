@@ -1,3 +1,4 @@
+import { startUpdates } from './updates';
 import { recover, type SavedWindow } from './session-state';
 import { restoreExtensions } from './extensions';
 import { secureSession, readFilters } from './privacy';
@@ -25,7 +26,7 @@ const allowed: Record<string, string[]> = {
     'refreshFilters',
   ],
   downloads: ['downloads', 'transfer'],
-  about: ['about'],
+  about: ['about', 'checkUpdates'],
   extensions: ['extensionList', 'extensionAdd', 'extensionRemove'],
 };
 app.setName(brand.name);
@@ -138,6 +139,7 @@ app
       profile.read('startup', 'restore') === 'restore' ? recover(profile.read('session', [])) : [];
     if (saved.length) for (const w of saved) openWindow(false, w);
     else openWindow();
+    startUpdates();
     nativeTheme.on('updated', () => {
       for (const w of windows) w.emit();
     });

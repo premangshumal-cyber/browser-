@@ -25,15 +25,17 @@
     "parse5": "8.1.1"
   },
   "scripts": {
-    "compile": "tsc && vite build",
+    "compile": "tsc && vite build && node assets/icon.cjs",
     "dev": "npm run compile && electron .",
-    "build": "npm run compile",
+    "build": "npm run compile && electron-builder --config build/electron-builder.cjs --win nsis --x64 --publish never",
     "lint": "tsc --noEmit && prettier --check .",
     "format": "prettier --write .",
     "test": "npm run test:unit && npm run test:e2e",
     "smoke": "node --test tests/smoke.cjs",
     "test:unit": "node --test tests/*.test.cjs",
-    "test:e2e": "node --test tests/e2e/*.cjs"
+    "test:e2e": "node --test tests/e2e/*.cjs",
+    "package:linux": "npm run compile && electron-builder --config build/electron-builder.cjs --linux AppImage --publish never",
+    "package:mac": "npm run compile && electron-builder --config build/electron-builder.cjs --mac --publish never"
   },
   "engines": {
     "node": ">=24.14 <25"

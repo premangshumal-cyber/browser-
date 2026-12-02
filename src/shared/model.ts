@@ -50,6 +50,7 @@ export type Action =
   | 'extensionAdd'
   | 'extensionRemove'
   | PrivacyAction
+  | 'checkUpdates'
   | LibraryAction
   | 'find'
   | 'stopFind'

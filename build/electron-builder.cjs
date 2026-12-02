@@ -1,0 +1,41 @@
+const brand = require('../src/shared/brand.json');
+module.exports = {
+  appId: brand.appId,
+  productName: brand.name,
+  artifactName: brand.name + '-' + '\${version}-\${arch}.\${ext}',
+  directories: { output: 'release', buildResources: 'out/branding' },
+  files: [
+    'out/main/**/*',
+    'out/shared/**/*',
+    'out/preload/**/*',
+    'out/ui/**/*',
+    'out/branding/icon.png',
+    'LICENSE',
+    'package.json',
+    '!**/{tests,test,example,examples}/**/*',
+  ],
+  asar: true,
+  asarUnpack: ['node_modules/better-sqlite3/prebuilds/*.node'],
+  npmRebuild: false,
+  electronFuses: require('./fuses.cjs'),
+  toolsets: { wine: '1.0.1' },
+  win: { target: [{ target: 'nsis', arch: ['x64'] }], icon: 'out/branding/icon.png' },
+  nsis: {
+    oneClick: false,
+    perMachine: false,
+    allowToChangeInstallationDirectory: true,
+    deleteAppDataOnUninstall: false,
+  },
+  mac: {
+    target: ['dmg', 'zip'],
+    category: 'public.app-category.productivity',
+    icon: 'out/branding/icon.png',
+  },
+  linux: { target: ['AppImage'], category: 'Network', icon: 'out/branding/icon.png' },
+  publish: {
+    provider: 'github',
+    owner: 'premangshumal-cyber',
+    repo: 'browser-',
+    releaseType: 'release',
+  },
+};

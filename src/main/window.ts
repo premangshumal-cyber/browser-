@@ -1,3 +1,4 @@
+import { checkUpdates } from './updates';
 import type { SavedTab, SavedWindow } from './session-state';
 import { extensions } from './extensions';
 import { privacy } from './privacy';
@@ -57,6 +58,7 @@ export class Workspace {
   ) {
     this.win = new BrowserWindow({
       title: brand.name,
+      icon: path.join(__dirname, '../branding/icon.png'),
       width: 1220,
       height: 820,
       minWidth: 650,
@@ -413,6 +415,8 @@ export class Workspace {
   }
   command(action: Action, value: unknown): unknown {
     switch (action) {
+      case 'checkUpdates':
+        return checkUpdates();
       case 'state':
         return this.state();
       case 'new':
