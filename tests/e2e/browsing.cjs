@@ -4,24 +4,9 @@ const http = require('node:http');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { _electron, expect } = require('@playwright/test');
+const { launch, findPage, state } = require('../electron-fixture.cjs');
+const { expect } = require('@playwright/test');
 const brand = require('../../src/shared/brand.json');
-async function launch(profile) {
-  const args = ['.', '--user-data-dir=' + profile];
-  if (process.platform === 'linux' && !process.env.DISPLAY)
-    args.push('--ozone-platform=headless', '--disable-gpu');
-  const app = await _electron.launch({ args, chromiumSandbox: true, timeout: 45000 });
-  await app.firstWindow();
-  return app;
-}
-async function findPage(app, url) {
-  const match = () => app.windows().find((p) => p.url() === url);
-  await expect.poll(() => Boolean(match()), { timeout: 10000 }).toBe(true);
-  return match();
-}
-async function state(shell) {
-  return shell.evaluate(() => window.browserUI.run('state'));
-}
 test(
   'navigate, bookmark, isolate private data, restore and close through the UI',
   { timeout: 120000 },

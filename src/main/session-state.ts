@@ -4,9 +4,11 @@ export interface SavedTab {
   title: string;
   pinned: boolean;
   muted: boolean;
+  group?: string;
 }
 export interface SavedWindow {
   active: number;
+  split?: number[];
   tabs: SavedTab[];
 }
 export function safeTabURL(s: unknown): s is string {
@@ -28,11 +30,23 @@ export function recover(raw: unknown): SavedWindow[] {
         title: typeof t.title === 'string' ? t.title.slice(0, 512) : t.url,
         pinned: t.pinned === true,
         muted: t.muted === true,
+        group: typeof t.group === 'string' ? t.group.trim().slice(0, 48) : '',
       }));
     return tabs.length
       ? [
           {
             tabs,
+            split:
+              Array.isArray(w.split) &&
+              w.split.length === 2 &&
+              w.tabs.length === tabs.length &&
+              w.split[0] !== w.split[1] &&
+              w.split.includes(w.active) &&
+              w.split.every(
+                (i: number) => Number.isSafeInteger(i) && tabs[i] && webURL(tabs[i].url),
+              )
+                ? w.split
+                : undefined,
             active: Math.min(
               tabs.length - 1,
               Math.max(0, Number.isSafeInteger(w.active) ? w.active : 0),

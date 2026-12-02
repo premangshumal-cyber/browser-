@@ -44,7 +44,8 @@ export class Workspace {
   active = '';
   top = 98;
   closed: TabInfo[] = [];
-  attached?: WebContentsView;
+  split: string[] = [];
+  visible = new Set<WebContentsView>();
   readonly preload = path.join(__dirname, '../preload/index.js');
   constructor(
     readonly ui: Session,
@@ -86,6 +87,7 @@ export class Workspace {
     void this.win.loadURL(internal('shell'));
     if (previous?.tabs.length) {
       const created = previous.tabs.map((t) => this.create(t.url, t, false));
+      this.split = (previous.split || []).map((i) => created[i].id);
       this.select(created[previous.active].id);
     } else
       this.create(
@@ -100,7 +102,14 @@ export class Workspace {
   save(): SavedWindow {
     return {
       active: this.tabs.findIndex((t) => t.id === this.active),
-      tabs: this.tabs.map(({ url, title, pinned, muted }) => ({ url, title, pinned, muted })),
+      split: this.split.map((id) => this.tabs.findIndex((t) => t.id === id)),
+      tabs: this.tabs.map(({ url, title, pinned, muted, group }) => ({
+        url,
+        title,
+        pinned,
+        muted,
+        group,
+      })),
     };
   }
   discardIdle(now = Date.now()) {
@@ -111,6 +120,7 @@ export class Workspace {
       if (
         !wc ||
         t.id === this.active ||
+        this.split?.includes(t.id) ||
         t.pinned ||
         t.edited ||
         now - t.lastUsed < minutes * 60000 ||
@@ -132,14 +142,15 @@ export class Workspace {
     return tab;
   }
   info(t: Tab): TabInfo {
-    const { id, url, title, icon, loading, pinned, muted, discarded } = t;
-    return { id, url, title, icon, loading, pinned, muted, discarded };
+    const { id, url, title, icon, loading, pinned, muted, discarded, group } = t;
+    return { id, url, title, icon, loading, pinned, muted, discarded, group };
   }
   state(): Snapshot {
     const t = this.tab;
     return {
       tabs: this.tabs.map((x) => this.info(x)),
       active: t.id,
+      split: [...this.split],
       back: t.cursor > 0,
       forward: t.cursor + 1 < t.trail.length,
       private: this.privateMode,
@@ -161,18 +172,45 @@ export class Workspace {
     }
   }
   layout() {
-    if (!this.attached || this.win.isDestroyed()) return;
+    if (this.win.isDestroyed()) return;
+    const ids = this.split.length ? this.split : [this.active];
     const [width, height] = this.win.getContentSize();
-    this.attached.setBounds({ x: 0, y: this.top, width, height: Math.max(0, height - this.top) });
+    const middle = Math.floor(width / 2);
+    for (const [i, id] of ids.entries()) {
+      const view = this.tabs.find((t) => t.id === id)?.view;
+      if (!view) continue;
+      const x = i ? middle + 1 : 0;
+      view.setBounds({
+        x,
+        y: this.top,
+        width: ids.length === 1 ? width : i ? width - x : middle - 1,
+        height: Math.max(0, height - this.top),
+      });
+    }
+  }
+  syncViews() {
+    const ids = this.split.length ? this.split : [this.active];
+    const wanted = new Set<WebContentsView>();
+    for (const id of ids) {
+      const t = this.tabs.find((tab) => tab.id === id);
+      if (!t) continue;
+      if (!t.view) this.load(t, t.url);
+      if (t.view) wanted.add(t.view);
+    }
+    for (const v of this.visible) {
+      if (!wanted.has(v)) this.win.contentView.removeChildView(v);
+    }
+    for (const v of wanted) {
+      if (!this.visible.has(v)) this.win.contentView.addChildView(v);
+    }
+    this.visible = wanted;
+    this.layout();
   }
   dispose(t: Tab) {
     const v = t.view;
     if (!v) return;
     t.view = undefined;
-    if (this.attached === v) {
-      if (!this.win.isDestroyed()) this.win.contentView.removeChildView(v);
-      this.attached = undefined;
-    }
+    if (this.visible.delete(v) && !this.win.isDestroyed()) this.win.contentView.removeChildView(v);
     if (!v.webContents.isDestroyed()) v.webContents.close({ waitForBeforeUnload: false });
   }
   create(url = internal('newtab'), seed?: SavedTab, activate = true) {
@@ -181,6 +219,7 @@ export class Workspace {
       url,
       title: seed?.title || 'New tab',
       icon: '',
+      group: seed?.group || '',
       pinned: seed?.pinned || false,
       muted: seed?.muted || false,
       loading: false,
@@ -203,19 +242,11 @@ export class Workspace {
     const next = this.tabs.find((t) => t.id === id);
     if (!next) return;
     if (this.active) this.tab.lastUsed = Date.now();
-    if (this.attached) {
-      this.win.contentView.removeChildView(this.attached);
-      this.attached = undefined;
-    }
+    if (!this.split.includes(id)) this.split = [];
     this.active = id;
     next.lastUsed = Date.now();
-    if (!next.view) this.load(next, next.url);
-    if (next.view) {
-      this.attached = next.view;
-      this.win.contentView.addChildView(next.view);
-      this.layout();
-      next.view.webContents.focus();
-    }
+    this.syncViews();
+    next.view?.webContents.focus();
     this.emit();
   }
   close(id: string) {
@@ -228,7 +259,9 @@ export class Workspace {
       this.win.close();
       return;
     }
-    if (this.active === id) this.select(this.tabs[index === 0 ? 1 : index - 1].id);
+    const partner = this.split?.includes(id) ? this.split.find((x) => x !== id) : undefined;
+    if (partner) this.split = [];
+    if (this.active === id) this.select(partner || this.tabs[index === 0 ? 1 : index - 1].id);
     this.dispose(t);
     this.tabs.splice(index, 1);
     this.emit();
@@ -243,6 +276,7 @@ export class Workspace {
     if (!pageOf(url) && !webURL(url)) throw new Error('Unsupported address.');
     this.track(t, url);
     this.load(t, url);
+    this.syncViews();
     this.emit();
   }
   step(delta: number) {
@@ -257,11 +291,15 @@ export class Workspace {
       history.getEntryAtIndex(history.getActiveIndex() + delta)?.url === t.url
     )
       history.goToOffset(delta);
-    else this.load(t, t.url);
+    else {
+      this.load(t, t.url);
+      this.syncViews();
+    }
     this.emit();
   }
   load(t: Tab, url: string) {
     const trusted = !!pageOf(url);
+    if (!webURL(url) && this.split.includes(t.id)) this.split = [];
     if (t.view && (t.view.webContents.session === this.ui) !== trusted) this.dispose(t);
     if (!t.view) {
       const v = new WebContentsView({
@@ -278,6 +316,13 @@ export class Workspace {
       t.view = v;
       const wc = v.webContents;
       bindKeys(this, wc);
+      wc.on('focus', () => {
+        if (this.split.includes(t.id) && this.active !== t.id && t.view === v) {
+          this.active = t.id;
+          t.lastUsed = Date.now();
+          this.emit();
+        }
+      });
       wc.on('before-input-event', (_e, i) => {
         if (i.type === 'keyDown' && !i.control && !i.meta && !i.alt && i.key.length === 1)
           t.edited = true;
@@ -356,11 +401,6 @@ export class Workspace {
       wc.on('render-process-gone', (_e, d) => {
         if (t.view === v) this.failure(t, t.url, 'Renderer stopped: ' + d.reason);
       });
-      if (t.id === this.active && !this.attached) {
-        this.attached = v;
-        this.win.contentView.addChildView(v);
-        this.layout();
-      }
     }
     t.discarded = false;
     t.error = '';
@@ -419,6 +459,26 @@ export class Workspace {
         return checkUpdates();
       case 'state':
         return this.state();
+      case 'split': {
+        if (value === null) this.split = [];
+        else {
+          const other = this.tabs.find((t) => t.id === string(value, 64));
+          if (!other || other.id === this.active || !webURL(other.url) || !webURL(this.tab.url))
+            throw new Error('Select two web pages to compare.');
+          this.split = [this.active, other.id];
+        }
+        this.syncViews();
+        this.tab.view?.webContents.focus();
+        this.emit();
+        break;
+      }
+      case 'group': {
+        const data = record(value);
+        const t = this.tabs.find((tab) => tab.id === string(data.id, 64));
+        if (t) t.group = string(data.name, 48).trim();
+        this.emit();
+        break;
+      }
       case 'new':
         this.create();
         this.focus('address');
@@ -527,7 +587,7 @@ export class Workspace {
           t.muted = !t.muted;
           t.view?.webContents.setAudioMuted(t.muted);
         }
-        if (action === 'duplicate') this.create(t.url);
+        if (action === 'duplicate') this.create(t.url, { ...t, pinned: false });
         if (action === 'tabMenu')
           this.menu(
             (['pin', 'mute', 'duplicate', 'close'] as const).map((a) => ({
@@ -582,6 +642,7 @@ export class Workspace {
             click: () => this.create(internal(page)),
           })),
           { type: 'separator' },
+          { label: 'Search and organise tabs', click: () => this.focus('tabs') },
           { label: 'Find on page', click: () => this.focus('find') },
           { label: 'Print', click: () => this.command('print', undefined) },
           { label: 'View source', click: () => this.command('source', undefined) },

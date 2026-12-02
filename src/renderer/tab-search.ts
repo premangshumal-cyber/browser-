@@ -1,0 +1,120 @@
+import { button, el, run } from './dom';
+import { internal, pages, webURL, type Snapshot } from '../shared/model';
+
+export function tabSearch() {
+  const panel = el('section', '', 'tab-search');
+  panel.hidden = true;
+  panel.setAttribute('aria-label', 'Tab search');
+  const search = el('input');
+  search.type = 'search';
+  search.placeholder = 'Find a tab, group or browser page';
+  search.setAttribute('aria-label', 'Find tabs');
+  const group = el('input');
+  group.maxLength = 48;
+  group.placeholder = 'Group name';
+  group.setAttribute('aria-label', 'Group for active tab');
+  const groups = el('datalist');
+  groups.id = 'tab-groups';
+  group.setAttribute('list', groups.id);
+  const list = el('div', '', 'tab-results');
+  const tools = el('div', '', 'row');
+  let snapshot: Snapshot | undefined;
+  const close = () => {
+    panel.hidden = true;
+  };
+  const submitGroup = () => snapshot && run('group', { id: snapshot.active, name: group.value });
+  group.onkeydown = (e) => {
+    if (e.key === 'Enter') void submitGroup();
+  };
+  tools.append(
+    search,
+    group,
+    groups,
+    button('Set group', 'Set group', submitGroup),
+    button('Close', 'Close tab search', close),
+  );
+  panel.append(tools, list);
+  function render() {
+    if (panel.hidden || !snapshot) return;
+    const s = snapshot;
+    const current = s.tabs.find((t) => t.id === s.active);
+    if (document.activeElement !== group) group.value = current?.group || '';
+    groups.replaceChildren(
+      ...Array.from(new Set(s.tabs.map((t) => t.group).filter(Boolean)))
+        .sort()
+        .map((name) => {
+          const option = el('option');
+          option.value = name;
+          return option;
+        }),
+    );
+    const query = search.value.trim().toLowerCase();
+    const items: HTMLElement[] = s.tabs
+      .filter((t) => [t.title, t.url, t.group].some((v) => v.toLowerCase().includes(query)))
+      .map((t) => {
+        const item = el('div', '', 'row');
+        item.append(
+          button((t.group ? t.group + ' · ' : '') + t.title, 'Switch to ' + t.title, () => {
+            close();
+            return run('switch', t.id);
+          }),
+          el('small', t.url),
+        );
+        if (current && webURL(current.url) && t.id !== s.active && webURL(t.url))
+          item.append(
+            button('Compare', 'Compare with ' + t.title, () => {
+              close();
+              return run('split', t.id);
+            }),
+          );
+        return item;
+      });
+    if (s.split.length)
+      items.unshift(
+        button('End split view', 'End split view', () => {
+          close();
+          return run('split', null);
+        }),
+      );
+    for (const p of pages.filter((p) => p.includes(query)))
+      items.push(
+        button('Open ' + p, 'Open ' + p, () => {
+          close();
+          return run('navigate', internal(p));
+        }),
+      );
+    list.replaceChildren(...items);
+    if (!items.length) list.append(el('p', 'No matches.'));
+  }
+  search.oninput = render;
+  panel.onkeydown = (e) => {
+    if (e.key === 'Escape') {
+      close();
+      document.getElementById('tab-search-button')?.focus();
+    }
+    if (e.key === 'Enter' && e.target === search) list.querySelector('button')?.click();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const buttons = Array.from(list.querySelectorAll('button'));
+      if (buttons.length) {
+        e.preventDefault();
+        const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        buttons[
+          (index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
+        ].focus();
+      }
+    }
+  };
+  return {
+    panel,
+    update(s: Snapshot) {
+      snapshot = s;
+      render();
+    },
+    open() {
+      panel.hidden = false;
+      search.value = '';
+      render();
+      search.focus();
+    },
+  };
+}

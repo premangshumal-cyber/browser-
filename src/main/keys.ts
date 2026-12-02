@@ -28,6 +28,7 @@ export function bindKeys(w: Workspace, wc: WebContents) {
       'Mod+n': 'window',
     };
     const commands: Record<string, () => unknown> = {
+      'Mod+Shift+a': () => w.focus('tabs'),
       'Mod+l': () => w.focus('address'),
       'Mod+f': () => w.focus('find'),
       'Mod+h': () => w.create(internal('history')),
@@ -62,7 +63,7 @@ export function bindKeys(w: Workspace, wc: WebContents) {
     if (fn) {
       event.preventDefault();
       try {
-        fn();
+        Promise.resolve(fn()).catch((e) => w.message(String(e)));
       } catch (e) {
         w.message(String(e));
       }

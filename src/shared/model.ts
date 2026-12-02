@@ -34,10 +34,12 @@ export interface TabInfo {
   loading: boolean;
   icon: string;
   discarded: boolean;
+  group: string;
 }
 export interface Snapshot {
   tabs: TabInfo[];
   active: string;
+  split: string[];
   back: boolean;
   forward: boolean;
   private: boolean;
@@ -52,6 +54,8 @@ export type Action =
   | PrivacyAction
   | 'checkUpdates'
   | LibraryAction
+  | 'group'
+  | 'split'
   | 'find'
   | 'stopFind'
   | 'print'

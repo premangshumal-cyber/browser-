@@ -363,3 +363,35 @@ dialog > .row {
   border-bottom: 1px solid var(--line);
   border-radius: 0;
 }
+.tab-search {
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+}
+.tab-search input {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 6px;
+}
+.tab-search input[type='search'] {
+  flex: 1;
+}
+.tab-results {
+  max-height: min(30vh, 230px);
+  overflow: auto;
+  margin-top: 8px;
+}
+.tab-results .row {
+  flex-wrap: nowrap;
+}
+.tab-results .row button:first-child {
+  font-weight: 600;
+}
+.tab-results small {
+  color: var(--muted);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

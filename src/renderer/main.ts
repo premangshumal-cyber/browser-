@@ -1,3 +1,4 @@
+import { tabSearch } from './tab-search';
 import { management } from './pages';
 import { brand, internal, type Snapshot } from '../shared/model';
 import { el, run, button, state, report } from './dom';
@@ -16,11 +17,17 @@ function shell() {
   const mark = el('span', brand.mark, 'mark');
   mark.title = brand.name;
   const mode = el('strong', '', 'mode');
+  const switcher = tabSearch();
+  const switchButton = button('⌄', 'Search and organise tabs', () =>
+    switcher.panel.hidden ? switcher.open() : (switcher.panel.hidden = true),
+  );
+  switchButton.id = 'tab-search-button';
   strip.append(
     mark,
     mode,
     tabs,
     button('+', 'New tab', () => run('new')),
+    switchButton,
     el('span', '', 'drag'),
     button('−', 'Minimise', () => run('minimise')),
     button('□', 'Maximise or restore', () => run('maximise')),
@@ -120,7 +127,7 @@ function shell() {
         hide();
     }, 0),
   );
-  header.append(strip, toolbar, bar, suggestions, find);
+  header.append(strip, toolbar, bar, suggestions, find, switcher.panel);
   root.append(header);
   new ResizeObserver(
     () => void run('layout', Math.ceil(header.getBoundingClientRect().height)),
@@ -129,6 +136,7 @@ function shell() {
     lastUrl = '';
   let dragId = '';
   function render(s: Snapshot) {
+    switcher.update(s);
     applyTheme(s);
     const current = s.tabs.find((t) => t.id === s.active)!;
     if (last !== s.active || lastUrl !== current.url) {
@@ -150,7 +158,9 @@ function shell() {
         tab.draggable = true;
         tab.dataset.id = t.id;
         const select = button(
-          (t.pinned ? '◆ ' : '') +
+          (t.group ? t.group + ' · ' : '') +
+            (s.split.includes(t.id) ? '◧ ' : '') +
+            (t.pinned ? '◆ ' : '') +
             (t.loading ? '◌ ' : '') +
             (t.muted ? '♩ ' : '') +
             (t.title || 'New tab'),
@@ -189,6 +199,7 @@ function shell() {
   window.browserUI.onUpdate(render);
   void state().then(render).catch(report);
   window.browserUI.onFocus((target) => {
+    if (target === 'tabs') switcher.open();
     if (target === 'find') {
       find.hidden = false;
       query.focus();
