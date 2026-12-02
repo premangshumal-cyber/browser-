@@ -12,11 +12,11 @@
     "@playwright/test": "1.65.1",
     "@types/better-sqlite3": "9.6.0",
     "@types/node": "24.19.4",
-    "electron": "45.5.0",
+    "electron": "45.6.0",
     "electron-builder": "26.18.0",
     "prettier": "3.10.1",
     "typescript": "5.9.3",
-    "vite": "7.3.6"
+    "vite": "7.3.8"
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "2.20.3",
@@ -35,5 +35,13 @@
   },
   "engines": {
     "node": ">=24.14 <25"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "minimatch": "11.0.10"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.10"
+    }
   }
 }

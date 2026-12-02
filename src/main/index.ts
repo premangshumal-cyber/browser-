@@ -10,9 +10,34 @@ import { app, ipcMain, session, nativeTheme } from 'electron';
 import { brand, internal, type Action } from '../shared/model';
 import { installUIProtocol, registerScheme } from './protocol';
 import { Workspace } from './window';
+const allowed: Record<string, string[]> = {
+  newtab: [],
+  history: ['history', 'removeVisit', 'clearHistory'],
+  bookmarks: ['bookmarks', 'saveLink', 'removeLink', 'createFolder', 'importLinks', 'exportLinks'],
+  settings: [
+    'preferences',
+    'savePref',
+    'chooseDownloads',
+    'permissions',
+    'setPermission',
+    'clearData',
+    'filters',
+    'refreshFilters',
+  ],
+  downloads: ['downloads', 'transfer'],
+  about: ['about'],
+  extensions: ['extensionList', 'extensionAdd', 'extensionRemove'],
+};
 app.setName(brand.name);
 app.enableSandbox();
 registerScheme();
+app.on('web-contents-created', (_event, wc) => {
+  wc.on('will-attach-webview', (e) => e.preventDefault());
+});
+app.on('certificate-error', (event, _wc, _url, _error, _cert, complete) => {
+  event.preventDefault();
+  complete(false);
+});
 const windows = new Set<Workspace>();
 let profile: Profile;
 let downloads: Downloads;
@@ -62,8 +87,21 @@ function openWindow(privateMode = false, previous?: SavedWindow) {
     windows.delete(w);
     if (!quitting && !privateMode) persist();
     if (privateMode) {
-      for (const item of transfers.live.values()) item.cancel();
-      void ses.clearData().catch(() => {});
+      ses.webRequest.onBeforeRequest((_d, done) => done({ cancel: true }));
+      ses.setPermissionCheckHandler(() => false);
+      ses.setPermissionRequestHandler((_w, _perm, cb) => cb(false));
+      ses.removeAllListeners('will-download');
+      const finished = [...transfers.live.values()].map(
+        (item) =>
+          new Promise<void>((resolve) => {
+            item.once('done', () => resolve());
+            item.cancel();
+          }),
+      );
+      void Promise.all(finished)
+        .then(() => ses.clearData())
+        .catch(() => {})
+        .finally(() => db.db.close());
     }
   });
   return w;
@@ -80,36 +118,16 @@ app
     await restoreExtensions(session.fromPartition('persist:web'), profile);
     await installUIProtocol(session.fromPartition('ui'));
     ipcMain.handle('browser:command', (e, action: Action, value: unknown) => {
-      if (!e.senderFrame || e.senderFrame !== e.sender.mainFrame)
+      if (
+        typeof action !== 'string' ||
+        action.length > 40 ||
+        !e.senderFrame ||
+        e.senderFrame !== e.sender.mainFrame
+      )
         throw new Error('Main frame required.');
       for (const w of windows) {
         const role = w.identify(e.sender);
         if (!role || e.senderFrame.url !== internal(role)) continue;
-        const allowed: Record<string, string[]> = {
-          newtab: [],
-          history: ['history', 'removeVisit', 'clearHistory'],
-          bookmarks: [
-            'bookmarks',
-            'saveLink',
-            'removeLink',
-            'createFolder',
-            'importLinks',
-            'exportLinks',
-          ],
-          settings: [
-            'preferences',
-            'savePref',
-            'chooseDownloads',
-            'permissions',
-            'setPermission',
-            'clearData',
-            'filters',
-            'refreshFilters',
-          ],
-          downloads: ['downloads', 'transfer'],
-          about: ['about'],
-          extensions: ['extensionList', 'extensionAdd', 'extensionRemove'],
-        };
         if (role !== 'shell' && !['state', 'navigate', ...allowed[role]].includes(action))
           throw new Error('Unavailable on this page.');
         return w.command(action, value);

@@ -32,7 +32,11 @@ export function bindKeys(w: Workspace, wc: WebContents) {
       'Mod+f': () => w.focus('find'),
       'Mod+h': () => w.create(internal('history')),
       'Mod+j': () => w.create(internal('downloads')),
-      'Mod+Shift+b': () => w.create(internal('bookmarks')),
+      'Mod+Shift+o': () => w.create(internal('bookmarks')),
+      'Mod+Shift+b': () => {
+        w.profile.write('bookmarkBar', !w.profile.read('bookmarkBar', true));
+        w.emit();
+      },
       'Mod+tab': () => cycle(1),
       'Mod+Shift+tab': () => cycle(-1),
       'Mod+pageup': () => cycle(-1),

@@ -74,6 +74,7 @@ export class Workspace {
     });
     bindKeys(this, this.win.webContents);
     this.win.removeMenu();
+    this.win.webContents.on('will-frame-navigate', (e) => e.preventDefault());
     this.win.webContents.on('will-navigate', (e) => e.preventDefault());
     this.win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     this.win.on('resize', () => this.layout());
@@ -292,6 +293,14 @@ export class Workspace {
         if (!trusted && safe) this.create(safe);
         return { action: 'deny' };
       });
+      wc.on('will-frame-navigate', (e) => {
+        if (
+          trusted ||
+          (!e.isMainFrame &&
+            ['file:', 'devtools:', 'chrome:', brand.scheme + ':'].includes(new URL(e.url).protocol))
+        )
+          e.preventDefault();
+      });
       wc.on('will-navigate', (event) => {
         if (trusted || !webURL(event.url)) event.preventDefault();
       });
@@ -343,7 +352,7 @@ export class Workspace {
         if (main && code !== -3 && t.view === v) this.failure(t, failed, description);
       });
       wc.on('render-process-gone', (_e, d) => {
-        if (t.view === v) this.failure(t, t.url, d.reason);
+        if (t.view === v) this.failure(t, t.url, 'Renderer stopped: ' + d.reason);
       });
       if (t.id === this.active && !this.attached) {
         this.attached = v;
@@ -368,7 +377,9 @@ export class Workspace {
       ? 'Certificate error'
       : offline
         ? 'You may be offline'
-        : 'Page unavailable';
+        : reason.startsWith('Renderer stopped:')
+          ? 'This tab crashed'
+          : 'Page unavailable';
     const detail = (url + ' — ' + reason).replace(
       /[<>&"]/g,
       (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]!,
