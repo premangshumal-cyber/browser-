@@ -42,10 +42,32 @@ export function tabSearch() {
     }),
     button('Close', 'Close tab search', close),
   );
-  panel.append(tools, list);
+  const saveRow = el('div', '', 'row desk-save'),
+    name = el('input'),
+    status = el('small');
+  name.maxLength = 80;
+  name.placeholder = 'Workspace name';
+  name.setAttribute('aria-label', 'Workspace name');
+  status.setAttribute('role', 'status');
+  const save = async () => {
+    await window.browserUI.run('deskSave', name.value);
+    status.textContent = 'Workspace saved';
+    name.value = '';
+  };
+  saveRow.append(name, button('Save workspace', 'Save workspace', save), status);
+  const sizes = el('div', '', 'row');
+  for (const [ratio, label] of [
+    [33, 'Narrow left'],
+    [50, 'Equal panes'],
+    [67, 'Wide left'],
+  ] as const)
+    sizes.append(button(label, label, () => run('splitRatio', ratio)));
+  panel.append(tools, saveRow, sizes, list);
   function render() {
     if (panel.hidden || !snapshot) return;
     const s = snapshot;
+    saveRow.hidden = s.private;
+    sizes.hidden = !s.split.length;
     const current = s.tabs.find((t) => t.id === s.active);
     if (document.activeElement !== group) group.value = current?.group || '';
     groups.replaceChildren(
@@ -124,6 +146,7 @@ export function tabSearch() {
     open() {
       panel.hidden = false;
       search.value = '';
+      status.textContent = '';
       render();
       search.focus();
     },

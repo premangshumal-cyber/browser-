@@ -1,3 +1,4 @@
+import { workspaceList } from './desks';
 import { readingDesk } from './reading';
 import { brand, pages, internal, type Action, type Snapshot } from '../shared/model';
 import { engines } from '../shared/navigation';
@@ -69,6 +70,10 @@ export async function management(root: HTMLElement, host: string) {
   };
   window.browserUI.onUpdate(theme);
   theme(await state());
+  if (host === 'workspaces') {
+    await workspaceList(body, (await state()).private);
+    return;
+  }
   if (host === 'reading') {
     await readingDesk(body, (await state()).private);
     return;
@@ -383,6 +388,7 @@ async function settings(body: HTMLElement) {
       ),
     ),
   );
+  toggle('Vertical tabs on wide windows', 'verticalTabs');
   toggle('Show bookmarks bar', 'bookmarkBar');
   toggle('Block ads and trackers', 'blocker');
   toggle('Send Global Privacy Control header', 'gpc');

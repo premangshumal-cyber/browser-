@@ -8,6 +8,7 @@ export interface Preferences {
   downloadPath: string;
   blocker: boolean;
   gpc: boolean;
+  verticalTabs: boolean;
   httpsOnly: boolean;
   idleMinutes: number;
   bookmarkBar: boolean;
@@ -20,6 +21,7 @@ export const defaults: Preferences = {
   downloadPath: '',
   blocker: true,
   gpc: true,
+  verticalTabs: false,
   httpsOnly: true,
   idleMinutes: 20,
   bookmarkBar: true,

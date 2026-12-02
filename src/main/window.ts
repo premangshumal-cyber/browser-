@@ -1,3 +1,4 @@
+import { desks } from './desks';
 import { containers, isContainer, cleanLink, type Container } from '../shared/site';
 import { reading } from './reading';
 import { checkUpdates } from './updates';
@@ -49,6 +50,7 @@ export class Workspace {
   top = 98;
   closed: TabInfo[] = [];
   split: string[] = [];
+  ratio = 50;
   visible = new Set<WebContentsView>();
   readonly preload = path.join(__dirname, '../preload/index.js');
   constructor(
@@ -56,7 +58,7 @@ export class Workspace {
     readonly network: Session,
     readonly profile: Profile,
     readonly downloads: Downloads,
-    readonly spawn: (privateMode: boolean) => unknown,
+    readonly spawn: (privateMode: boolean, previous?: SavedWindow) => unknown,
     readonly privateMode = false,
     previous?: SavedWindow,
     readonly onChange: () => void = () => {},
@@ -92,6 +94,7 @@ export class Workspace {
     void this.win.loadURL(internal('shell'));
     if (previous?.tabs.length) {
       const created = previous.tabs.map((t) => this.create(t.url, t, false));
+      this.ratio = previous.ratio ?? 50;
       this.split = (previous.split || []).map((i) => created[i].id);
       this.select(created[previous.active].id);
     } else
@@ -107,6 +110,7 @@ export class Workspace {
   save(): SavedWindow {
     return {
       active: this.tabs.findIndex((t) => t.id === this.active),
+      ratio: this.ratio,
       split: this.split.map((id) => this.tabs.findIndex((t) => t.id === id)),
       tabs: this.tabs.map(({ url, title, pinned, muted, group, container }) => ({
         url,
@@ -157,6 +161,7 @@ export class Workspace {
       tabs: this.tabs.map((x) => this.info(x)),
       active: t.id,
       split: [...this.split],
+      verticalTabs: this.profile.read('verticalTabs', false),
       back: t.cursor > 0,
       forward: t.cursor + 1 < t.trail.length,
       private: this.privateMode,
@@ -181,15 +186,17 @@ export class Workspace {
     if (this.win.isDestroyed()) return;
     const ids = this.split.length ? this.split : [this.active];
     const [width, height] = this.win.getContentSize();
-    const middle = Math.floor(width / 2);
+    const side = width >= 900 && this.profile.read('verticalTabs', false) ? 200 : 0;
+    const available = width - side;
+    const middle = Math.floor((available * this.ratio) / 100);
     for (const [i, id] of ids.entries()) {
       const view = this.tabs.find((t) => t.id === id)?.view;
       if (!view) continue;
-      const x = i ? middle + 1 : 0;
+      const x = side + (i ? middle + 1 : 0);
       view.setBounds({
         x,
         y: this.top,
-        width: ids.length === 1 ? width : i ? width - x : middle - 1,
+        width: ids.length === 1 ? available : i ? width - x : middle - 1,
         height: Math.max(0, height - this.top),
       });
     }
@@ -462,6 +469,18 @@ export class Workspace {
   }
   command(action: Action, value: unknown): unknown {
     switch (action) {
+      case 'deskSave':
+      case 'deskOpen':
+      case 'deskList':
+      case 'deskRemove':
+      case 'deskImport':
+      case 'deskExport':
+        return desks(this, action, value);
+      case 'splitRatio':
+        this.ratio = integer(value, 25, 75);
+        this.layout();
+        this.emit();
+        break;
       case 'copyClean':
         clipboard.writeText(cleanLink(this.tab.url));
         this.message('Copied link to clipboard.');
@@ -668,6 +687,7 @@ export class Workspace {
           ...(
             [
               'reading',
+              'workspaces',
               'history',
               'bookmarks',
               'downloads',

@@ -14,6 +14,7 @@ import { installUIProtocol, registerScheme } from './protocol';
 import { Workspace } from './window';
 const allowed: Record<string, string[]> = {
   newtab: [],
+  workspaces: ['deskList', 'deskOpen', 'deskRemove', 'deskImport', 'deskExport'],
   reading: ['readingList', 'readingEntry', 'readingUpdate', 'readingDelete', 'readingExport'],
   history: ['history', 'removeVisit', 'clearHistory'],
   bookmarks: ['bookmarks', 'saveLink', 'removeLink', 'createFolder', 'importLinks', 'exportLinks'],
@@ -156,7 +157,17 @@ app
         if (!role || e.senderFrame.url !== internal(role)) continue;
         if (role !== 'shell' && !['state', 'navigate', ...allowed[role]].includes(action))
           throw new Error('Unavailable on this page.');
-        return w.command(action, value);
+        const result = w.command(action, value);
+        if (action === 'savePref')
+          return Promise.resolve(result).then((v) => {
+            for (const other of windows)
+              if (other !== w && other.profile === w.profile) {
+                other.layout();
+                other.emit();
+              }
+            return v;
+          });
+        return result;
       }
       throw new Error('Unknown sender.');
     });

@@ -141,6 +141,7 @@ function shell() {
   function render(s: Snapshot) {
     switcher.update(s);
     protections.update(s);
+    document.documentElement.dataset.vertical = String(s.verticalTabs);
     applyTheme(s);
     const current = s.tabs.find((t) => t.id === s.active)!;
     if (last !== s.active || lastUrl !== current.url) {
@@ -235,7 +236,7 @@ function page() {
   };
   const nav = el('nav', '', 'newtab-links');
   nav.setAttribute('aria-label', 'Browser pages');
-  for (const p of ['reading', 'bookmarks', 'history', 'downloads'] as const) {
+  for (const p of ['reading', 'workspaces', 'bookmarks', 'history', 'downloads'] as const) {
     const label = p[0].toUpperCase() + p.slice(1);
     nav.append(button(label, label, () => run('navigate', internal(p))));
   }

@@ -8,3 +8,10 @@ test('classifies addresses, searches and disallowed schemes', () => {
   assert.equal(resolveAddress('rill://history', 'Bing'), 'rill://history/');
   assert.throws(() => resolveAddress('file:///etc/passwd', 'Brave'));
 });
+test('one-search shortcuts leave the configured default unchanged', () => {
+  assert.equal(
+    resolveAddress('!br river maps', 'Bing'),
+    'https://search.brave.com/search?q=river%20maps',
+  );
+  assert.equal(resolveAddress('river maps', 'Bing'), 'https://www.bing.com/search?q=river%20maps');
+});

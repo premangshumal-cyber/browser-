@@ -1,3 +1,4 @@
+import type { DeskAction } from '../main/desks';
 import type { Container } from './site';
 import type { ReadingAction } from './reading';
 import type { PrivacyAction } from '../main/privacy';
@@ -8,6 +9,7 @@ export const pages = [
   'newtab',
   'history',
   'reading',
+  'workspaces',
   'bookmarks',
   'downloads',
   'settings',
@@ -44,6 +46,7 @@ export interface Snapshot {
   tabs: TabInfo[];
   active: string;
   split: string[];
+  verticalTabs: boolean;
   back: boolean;
   forward: boolean;
   private: boolean;
@@ -55,6 +58,7 @@ export type Action =
   | 'extensionList'
   | 'extensionAdd'
   | 'extensionRemove'
+  | DeskAction
   | ReadingAction
   | PrivacyAction
   | 'checkUpdates'
@@ -64,6 +68,7 @@ export type Action =
   | 'sitePanel'
   | 'siteRule'
   | 'group'
+  | 'splitRatio'
   | 'split'
   | 'find'
   | 'stopFind'

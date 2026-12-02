@@ -11,6 +11,7 @@ export interface SavedTab {
 export interface SavedWindow {
   active: number;
   split?: number[];
+  ratio?: number;
   tabs: SavedTab[];
 }
 export function safeTabURL(s: unknown): s is string {
@@ -39,6 +40,7 @@ export function recover(raw: unknown): SavedWindow[] {
       ? [
           {
             tabs,
+            ratio: Number.isSafeInteger(w.ratio) && w.ratio >= 25 && w.ratio <= 75 ? w.ratio : 50,
             split:
               Array.isArray(w.split) &&
               w.split.length === 2 &&

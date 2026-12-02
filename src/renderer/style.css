@@ -441,3 +441,41 @@ dialog > .row {
 .site-panel span {
   color: var(--muted);
 }
+[hidden] {
+  display: none !important;
+}
+.desk-save {
+  margin-top: 8px;
+}
+@media (min-width: 900px) {
+  :root[data-vertical='true'] header {
+    position: relative;
+  }
+  :root[data-vertical='true'] .tabs {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 200px;
+    max-width: 200px;
+    height: calc(100vh - 100%);
+    display: flex;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 5px;
+    background: var(--bar);
+    border-right: 1px solid var(--line);
+    overflow: auto;
+  }
+  :root[data-vertical='true'] .tab {
+    max-width: none;
+    flex-shrink: 0;
+    min-height: 34px;
+    justify-content: space-between;
+    border-radius: 7px;
+  }
+  :root[data-vertical='true'] .tab-title {
+    flex: 1;
+    text-align: left;
+  }
+}

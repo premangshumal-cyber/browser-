@@ -77,6 +77,45 @@ test(
         .toEqual([base + '/b', base + '/a']);
       const restored = await state(shell);
       assert.equal(restored.tabs.find((t) => t.id === restored.active).group, 'Watersheds');
+      await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].setContentSize(1150, 720),
+      );
+      await cmd('savePref', { key: 'verticalTabs', value: true });
+      await expect(shell.locator('html')).toHaveAttribute('data-vertical', 'true');
+      await cmd('splitRatio', 67);
+      const [wide, narrow] = await bounds();
+      const shellWidth = await app.evaluate(
+        ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentSize()[0],
+      );
+      assert.equal(wide.bounds.x, shellWidth >= 900 ? 200 : 0);
+      assert.equal(
+        await shell.evaluate(() => matchMedia('(min-width:900px)').matches),
+        shellWidth >= 900,
+      );
+      assert.ok(wide.bounds.width > narrow.bounds.width);
+      await shell.getByLabel('Search and organise tabs').click();
+      await shell.getByLabel('Workspace name').fill('Basin comparison');
+      await shell.getByLabel('Save workspace', { exact: true }).click();
+      await expect(shell.getByRole('status')).toHaveText('Workspace saved');
+      await shell.getByLabel('Close tab search').click();
+      const savedDesk = (await cmd('deskList'))[0];
+      const file = path.join(dir, 'basin.rill.json');
+      await app.evaluate(({ dialog }, file) => {
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+      }, file);
+      await cmd('deskExport', savedDesk.id);
+      assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).window.ratio, 67);
+      await cmd('deskRemove', savedDesk.id);
+      await cmd('deskImport');
+      const imported = (await cmd('deskList'))[0];
+      await cmd('deskOpen', imported.id);
+      const reopened = () => app.windows().find((p) => p !== shell && p.url() === shellURL);
+      await expect.poll(() => !!reopened()).toBe(true);
+      assert.equal((await state(reopened())).split.length, 2);
+      const secondWindow = await app.browserWindow(reopened());
+      await secondWindow.evaluate((w) => w.close());
+      await expect.poll(() => !!reopened()).toBe(false);
       await cmd('split', null);
       assert.equal((await bounds()).length, 1);
       const guest = await findPage(app, base + '/a');

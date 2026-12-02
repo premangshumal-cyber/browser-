@@ -9,6 +9,15 @@ export type Engine = keyof typeof engines;
 export function resolveAddress(input: string, engine: Engine): string {
   const raw = input.trim();
   if (!raw) return internal('newtab');
+  const shortcuts: Record<string, Engine> = {
+    '!d': 'DuckDuckGo',
+    '!b': 'Bing',
+    '!br': 'Brave',
+    '!g': 'Search (G)',
+  };
+  const shortcut = /^(![a-z]+)\s+(.+)$/i.exec(raw);
+  if (shortcut && shortcuts[shortcut[1].toLowerCase()])
+    return engines[shortcuts[shortcut[1].toLowerCase()]] + encodeURIComponent(shortcut[2]);
   const direct = webURL(raw);
   if (direct) return direct;
   if (raw.startsWith(brand.scheme + '://')) {
