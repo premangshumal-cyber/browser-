@@ -2,6 +2,8 @@
 
 ## 0.2.0 · 3 December 2026
 
+- Ships Electron 45.6.1 with Chromium 156.0.8078.129.
+
 - Search and group open tabs, use a vertical strip on wide windows and compare two live websites. Save and exchange named workspaces with their tabs, account containers and split position.
 - Save an article and a selected passage for offline reading. Add notes, search saved text, mark articles as read and export Markdown. Web pages also export directly to PDF and visible-area PNG.
 - Open sites in separate Personal, Work or Study cookie jars. Set per-site blocker rules, see a blocked-request count, copy a clean link and control the Global Privacy Control header.

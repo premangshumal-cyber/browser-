@@ -18,6 +18,8 @@
 
 ## Version 0.2.0
 
+- Updated to Electron 45.6.1 on 3 December. Install its runtime once before parallel unit tests so multiple Node processes cannot extract to the same directory on a fresh checkout.
+
 - Prioritised open-tab organisation, account isolation, local research and per-site privacy. FEATURES.md records the implemented workflows, platform services still missing and comparison sources.
 - Keep a split window's two native views alive. Keyboard and toolbar commands follow the focused pane. Sleeping tabs retain the navigation target. Profile data from 0.1.0 receives defaults for new fields and additive SQLite tables.
 - Containers use fixed, validated partition identifiers. Regular containers share the local library and site permissions. Unpacked extensions stay in the default regular partition. Each private window has its own container pool and destroys its site data on close.
