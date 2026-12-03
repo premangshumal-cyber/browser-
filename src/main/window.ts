@@ -339,7 +339,6 @@ export class Workspace {
       });
       t.view = v;
       const wc = v.webContents;
-      bindKeys(this, wc);
       wc.on('media-started-playing', () => {
         if (t.view === v) t.mediaPlaying = true;
       });
@@ -347,17 +346,32 @@ export class Workspace {
         if (t.view === v) t.mediaPlaying = false;
       });
       if (!trusted) wc.on('context-menu', (_event, params) => pageMenu(this, wc, params));
-      wc.on('focus', () => {
+      // Native focus may move between views as they attach or tear down. Only user input
+      // and explicit tab selection should change the pane saved in the session.
+      const activatePane = () => {
         if (this.split.includes(t.id) && this.active !== t.id && t.view === v) {
           this.active = t.id;
           t.lastUsed = Date.now();
           this.emit();
         }
+      };
+      wc.on('before-mouse-event', (_event, input) => {
+        if (input.type === 'mouseDown' || input.type === 'contextMenu') activatePane();
       });
-      wc.on('before-input-event', (_e, i) => {
-        if (i.type === 'keyDown' && !i.control && !i.meta && !i.alt && i.key.length === 1)
-          t.edited = true;
+      wc.on('input-event', (_event, input) => {
+        if (
+          input.type === 'gestureTapDown' ||
+          input.type === 'touchStart' ||
+          input.type === 'pointerDown'
+        )
+          activatePane();
       });
+      wc.on('before-input-event', (_event, input) => {
+        if (input.type !== 'keyDown') return;
+        activatePane();
+        if (!input.control && !input.meta && !input.alt && input.key.length === 1) t.edited = true;
+      });
+      bindKeys(this, wc);
       wc.on('found-in-page', (_e, result) => {
         if (t.id === this.active)
           this.win.webContents.send(

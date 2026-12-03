@@ -63,11 +63,21 @@ test(
       await app.evaluate(({ BrowserWindow }) => {
         const w = BrowserWindow.getAllWindows()[0];
         w.focus();
-        w.contentView.children
-          .find((v) => v.webContents.getURL().endsWith('/a'))
-          .webContents.focus();
+        const right = w.contentView.children.find((v) =>
+          v.webContents.getURL().endsWith('/a'),
+        ).webContents;
+        right.focus();
+        right.sendInputEvent({ type: 'mouseDown', button: 'left', x: 25, y: 24, clickCount: 1 });
+        right.sendInputEvent({ type: 'mouseUp', button: 'left', x: 25, y: 24, clickCount: 1 });
       });
       await expect(shell.locator('#address')).toHaveValue(base + '/a');
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]
+          .contentView.children.find((v) => v.webContents.getURL().endsWith('/b'))
+          .webContents.focus();
+      });
+      const beforeQuit = await state(shell);
+      assert.equal(beforeQuit.tabs.find((t) => t.id === beforeQuit.active).url, base + '/a');
       await app.close();
       app = undefined;
       app = await launch(dir);
