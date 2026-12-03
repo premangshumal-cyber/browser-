@@ -21,3 +21,11 @@ The main process owns windows, storage and native dialogs. Remote pages have no 
 The user selects unpacked extensions in a native directory picker. Their scripts can access websites covered by their manifest. They receive no access to the UI session or private windows. Downloaded files explicitly saved to disk survive private-window closure.
 
 Review reference: [Electron security checklist](https://www.electronjs.org/docs/latest/tutorial/security).
+
+## Desktop feature boundaries
+
+- Split panes each retain their original session and content view. Privileged commands from internal pages require the active, registered top frame. Incoming website content has no application bridge.
+- Container names are selected from a fixed list. Extension loads occur only in the default regular session. Clearing site data covers every container, including partitions first accessed during a later run.
+- Reading stores plain text. The isolated capture and export paths check that the same tab, URL and frame remain active. Database writes use bound parameters. Explicit clipboard and file actions originate in the trusted UI.
+- Workspace imports use a native file picker, a size bound, a versioned format and validated tab URLs. An import creates a saved record. The user explicitly opens it before the browser loads any websites.
+- Blocking overrides apply to one HTTP(S) origin. Request counts are held in memory and reset on top-level navigation. The GPC option sets the HTTP request header. Site support determines its effect.

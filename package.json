@@ -1,6 +1,6 @@
 {
   "name": "rill-browser",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A private desktop browser with a local-first workspace",
   "license": "MIT",
@@ -33,7 +33,7 @@
     "test": "npm run test:unit && npm run test:e2e",
     "smoke": "node --test tests/smoke.cjs",
     "test:unit": "node --test tests/*.test.cjs",
-    "test:e2e": "node --test tests/e2e/*.cjs",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.cjs",
     "package:linux": "npm run compile && electron-builder --config build/electron-builder.cjs --linux AppImage --publish never",
     "package:mac": "npm run compile && electron-builder --config build/electron-builder.cjs --mac --publish never"
   },

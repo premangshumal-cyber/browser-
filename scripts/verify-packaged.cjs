@@ -1,6 +1,6 @@
 // Exercise the packaged binary using Chromium's page-only debugger. Production Node inspection stays disabled.
 const { spawn } = require('node:child_process');
-const { mkdtemp, readFile, rm } = require('node:fs/promises');
+const { mkdir, mkdtemp, readFile, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -9,7 +9,13 @@ const brand = require('../src/shared/brand.json');
 async function verify() {
   const executable = process.argv[2];
   if (!executable) throw new Error('Pass a packaged executable path.');
-  const dir = await mkdtemp(path.join(tmpdir(), 'rill-retail-'));
+  const [mode = 'fresh', profile] = process.argv.slice(3);
+  if (!['fresh', 'seed', 'upgrade'].includes(mode) || (mode !== 'fresh' && !profile))
+    throw new Error('Pass seed or upgrade with a test profile directory.');
+  const dir = profile || (await mkdtemp(path.join(tmpdir(), 'rill-retail-')));
+  await mkdir(dir, { recursive: true });
+  // An earlier binary may have left its previous ephemeral debugger port here.
+  await rm(path.join(dir, 'DevToolsActivePort'), { force: true });
   const args = [
     '--user-data-dir=' + dir,
     '--remote-debugging-port=0',
@@ -48,8 +54,31 @@ async function verify() {
         .find((p) => p.url() === brand.scheme + '://shell/');
     await expect.poll(() => !!shell(), { timeout: 15000 }).toBe(true);
     await expect(shell().locator('#address')).toBeVisible();
+    const command = (a, v) => shell().evaluate(([a, v]) => window.browserUI.run(a, v), [a, v]);
+    if (mode === 'seed') {
+      const old = await command('about');
+      if (old.version !== '0.1.0') throw new Error('Unexpected baseline ' + old.version);
+      await command('saveLink', {
+        url: 'https://example.org/baseline',
+        title: 'Upgrade fixture',
+        folder: 'Archive',
+      });
+    }
+    if (mode === 'upgrade') {
+      if ((await command('about')).version !== require('../package.json').version)
+        throw new Error('The new binary was not installed.');
+      const result = await command('bookmarks', { q: 'Upgrade fixture', offset: 0 });
+      if (result.rows[0]?.folder !== 'Archive') throw new Error('Previous bookmark missing.');
+      const snapshot = await command('state');
+      if (snapshot.tabs.length !== 2 || snapshot.tabs.some((t) => t.container !== 'Default'))
+        throw new Error('Old tab session did not migrate.');
+      await command('deskSave', 'Upgraded workspace');
+      if (!(await command('deskList')).some((d) => d.name === 'Upgraded workspace'))
+        throw new Error('New workspace storage unavailable.');
+    }
+    const before = (await command('state')).tabs.length;
     await shell().locator('.strip > button[aria-label="New tab"]').click();
-    await expect(shell().locator('.tab')).toHaveCount(2);
+    await expect(shell().locator('.tab')).toHaveCount(before + 1);
     await shell().getByRole('button', { name: 'Close window', exact: true }).click();
     const code = await Promise.race([exit, delay(8000, 'timeout', { ref: false })]);
     if (code !== '0') throw new Error('Unexpected application exit: ' + code);
@@ -58,7 +87,7 @@ async function verify() {
     await browser?.close().catch(() => {});
     if (proc.exitCode === null && !proc.signalCode) proc.kill();
     await Promise.race([exit, delay(3000, undefined, { ref: false })]);
-    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
+    if (!profile) await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
   }
 }
 verify().catch((e) => {

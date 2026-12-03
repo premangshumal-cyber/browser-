@@ -15,3 +15,13 @@
 - The installed application consumes GitHub Releases through electron-updater. macOS distribution needs signing and notarisation. A full upgrade round trip requires a later public release.
 - The first packaged Windows verification ran on a GitHub-hosted Windows runner. A separate Linux cross-build used electron-builder's embedded NSIS uninstaller reader because the local host prevented Wine from opening its socket. Release binaries follow the native Windows workflow.
 - The lockfile pins transitive build dependencies. Version-scoped overrides update the affected minimatch and tar versions while retaining older, API-incompatible minimatch branches where required.
+
+## Version 0.2.0
+
+- Prioritised open-tab organisation, account isolation, local research and per-site privacy. FEATURES.md records the implemented workflows, platform services still missing and comparison sources.
+- Keep a split window's two native views alive. Keyboard and toolbar commands follow the focused pane. Sleeping tabs retain the navigation target. Profile data from 0.1.0 receives defaults for new fields and additive SQLite tables.
+- Containers use fixed, validated partition identifiers. Regular containers share the local library and site permissions. Unpacked extensions stay in the default regular partition. Each private window has its own container pool and destroys its site data on close.
+- Store offline text as data and render it with DOM text nodes. Execute a fixed extraction function in an isolated Chromium world. Keep site HTML, scripts, form controls and embedded frames out of the saved article. Explicit PDF and image export use the active native renderer and a user-selected path.
+- Use a bounded, versioned JSON format for named workspaces. Import validates schemes, restores known container identifiers and opens pages only after the user opens the workspace. Local account cookies and SQLite records stay outside this format.
+- Link cleaning operates on a clipboard copy and preserves the byte representation of retained query parameters. Recognised signature and token markers preserve the full original link. The network policy applies per-origin blocking independently of HTTPS upgrades.
+- Run graphical end-to-end suites serially to avoid native focus competition on Windows. The release checks the public 0.1.0 installer's SHA-256 before exercising the profile migration.
