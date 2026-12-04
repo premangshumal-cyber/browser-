@@ -4,6 +4,9 @@ import { management } from './pages';
 import { brand, internal, type Snapshot } from '../shared/model';
 import { el, run, button, state, report } from './dom';
 import './style.css';
+import { newTab } from './home';
+import { icon, mark, type IconName } from './icons';
+import './chrome.css';
 const root = document.querySelector('main')!;
 const host = location.hostname;
 const applyTheme = (s: Snapshot) => {
@@ -15,53 +18,56 @@ function shell() {
     strip = el('div', '', 'strip'),
     tabs = el('div', '', 'tabs'),
     toolbar = el('div', '', 'toolbar');
-  const mark = el('span', brand.mark, 'mark');
-  mark.title = brand.name;
+  document.body.classList.add('browser-shell');
+  const control = (glyph: IconName, label: string, click: () => unknown) => {
+    const b = button('', label, click);
+    b.append(icon(glyph));
+    return b;
+  };
   const mode = el('strong', '', 'mode');
   const switcher = tabSearch();
-  const switchButton = button('⌄', 'Search and organise tabs', () =>
+  const switchButton = control('workspace', 'Search and organise tabs', () =>
     switcher.panel.hidden ? switcher.open() : (switcher.panel.hidden = true),
   );
   switchButton.id = 'tab-search-button';
   strip.append(
-    mark,
     mode,
     tabs,
-    button('+', 'New tab', () => run('new')),
-    switchButton,
+    control('plus', 'New tab', () => run('new')),
     el('span', '', 'drag'),
-    button('−', 'Minimise', () => run('minimise')),
-    button('□', 'Maximise or restore', () => run('maximise')),
-    button('×', 'Close window', () => run('quitWindow')),
+    control('minimise', 'Minimise', () => run('minimise')),
+    control('maximise', 'Maximise or restore', () => run('maximise')),
+    control('close', 'Close window', () => run('quitWindow')),
   );
   const address = el('input');
   address.id = 'address';
   address.setAttribute('aria-label', 'Address');
-  address.placeholder = 'Search or enter address';
+  address.placeholder = 'Search or enter a URL';
   address.spellcheck = false;
   address.autocomplete = 'off';
   const form = el('form', '', 'address');
-  form.append(el('span', '⌕'), address);
   form.onsubmit = (e) => {
     e.preventDefault();
     void run('navigate', address.value);
     address.blur();
   };
-  const back = button('←', 'Back', () => run('back')),
-    forward = button('→', 'Forward', () => run('forward')),
-    reload = button('↻', 'Reload or stop', () => run('reload'));
+  const back = control('back', 'Back', () => run('back')),
+    forward = control('forward', 'Forward', () => run('forward')),
+    reload = control('reload', 'Reload or stop', () => run('reload'));
   const protections = sitePanel();
-  const star = button('☆', 'Bookmark page', () => run('star'));
+  const star = control('star', 'Bookmark page', () => run('star'));
+  protections.toggle.replaceChildren(icon('shield'));
+  const home = control('home', 'Home', () => run('home'));
+  form.append(protections.toggle, address, star);
   const bar = el('nav', '', 'bookbar');
   toolbar.append(
     back,
     forward,
     reload,
-    button('⌂', 'Home', () => run('home')),
+    home,
     form,
-    protections.toggle,
-    star,
-    button('☰', 'Browser menu', () => run('menu')),
+    switchButton,
+    control('menu', 'Browser menu', () => run('menu')),
   );
   const find = el('div', '', 'findbox'),
     query = el('input'),
@@ -149,14 +155,13 @@ function shell() {
       last = s.active;
       lastUrl = current.url;
     }
-    star.textContent = s.starred ? '★' : '☆';
+    star.setAttribute('aria-pressed', String(s.starred));
+    home.hidden = current.url === internal('newtab') && s.homeIsNewTab;
     bar.replaceChildren(...s.bar.map((b) => button(b.title, b.url, () => run('navigate', b.url))));
-    mark.title = s.private ? 'Private window' : brand.name;
-    mark.textContent = brand.mark;
     mode.textContent = s.private ? 'Private' : '';
     back.disabled = !s.back;
     forward.disabled = !s.forward;
-    reload.textContent = current.loading ? '×' : '↻';
+    reload.replaceChildren(icon(current.loading ? 'close' : 'reload'));
     tabs.replaceChildren(
       ...s.tabs.map((t) => {
         const tab = el('div', '', 'tab' + (t.id === s.active ? ' selected' : ''));
@@ -174,7 +179,8 @@ function shell() {
           () => run('switch', t.id),
           'tab-title',
         );
-        if (t.icon) {
+        if (t.url === internal('newtab')) select.prepend(mark());
+        else if (t.icon) {
           const img = el('img');
           img.src = t.icon;
           img.width = img.height = 16;
@@ -219,34 +225,6 @@ function shell() {
     }
   });
 }
-function page() {
-  const wrap = el('section', '', 'landing');
-  wrap.append(el('div', brand.mark, 'logo'), el('h1', brand.name));
-  const form = el('form', '', 'searchbox'),
-    input = el('input');
-  input.placeholder = 'Search or enter address';
-  input.setAttribute('aria-label', 'Search the web');
-  form.append(
-    input,
-    button('→', 'Go', () => run('navigate', input.value)),
-  );
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    void run('navigate', input.value);
-  };
-  const nav = el('nav', '', 'newtab-links');
-  nav.setAttribute('aria-label', 'Browser pages');
-  for (const p of ['reading', 'workspaces', 'bookmarks', 'history', 'downloads'] as const) {
-    const label = p[0].toUpperCase() + p.slice(1);
-    nav.append(button(label, label, () => run('navigate', internal(p))));
-  }
-  wrap.append(form, nav);
-  root.append(wrap);
-  document.title = 'New tab';
-  const theme = applyTheme;
-  window.browserUI.onUpdate(theme);
-  void state().then(theme).catch(report);
-}
 if (host === 'shell') shell();
-else if (host === 'newtab') page();
+else if (host === 'newtab') newTab(root, applyTheme);
 else void management(root, host).catch(report);

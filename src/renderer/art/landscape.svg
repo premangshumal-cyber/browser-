@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1672" height="828" viewBox="0 0 1672 828" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="dusk" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#a6b5fc"/><stop offset=".57" stop-color="#dcccf3"/><stop offset="1" stop-color="#ffbed2"/></linearGradient>
+  <radialGradient id="sky"><stop stop-color="#f3f2ff" stop-opacity=".99"/><stop offset=".6" stop-color="#edeaff" stop-opacity=".65"/><stop offset="1" stop-color="#e2dbff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="warmth" x2=".85" y2="1"><stop offset=".25" stop-color="#ff9fb4" stop-opacity="0"/><stop offset=".71" stop-color="#ffbacb" stop-opacity=".18"/><stop offset="1" stop-color="#ffabbb" stop-opacity=".7"/></linearGradient>
+  <linearGradient id="rim" x2=".52" y2="1"><stop offset=".3" stop-color="#c1bdff" stop-opacity="0"/><stop offset=".88" stop-color="#aeafff"/><stop offset="1" stop-color="#8795ff"/></linearGradient>
+  <radialGradient id="rose"><stop stop-color="#ffd6db"/><stop offset="1" stop-color="#f9c6f6" stop-opacity="0"/></radialGradient>
+  <radialGradient id="halo"><stop stop-color="#fff1a0" stop-opacity=".95"/><stop offset=".45" stop-color="#ffdfa0" stop-opacity=".55"/><stop offset="1" stop-color="#ffc59e" stop-opacity="0"/></radialGradient>
+  <linearGradient id="back" x2=".7" y2=".8"><stop stop-color="#726ce2"/><stop offset=".45" stop-color="#9170ea"/><stop offset="1" stop-color="#c0a9ff"/></linearGradient>
+  <linearGradient id="east" x1=".9" y1="1" x2=".25" y2=".3"><stop stop-color="#7156ce"/><stop offset=".5" stop-color="#ab72e9"/><stop offset="1" stop-color="#efa7ef"/></linearGradient>
+  <linearGradient id="middle" x2="1" y2=".55"><stop stop-color="#293d9e"/><stop offset=".45" stop-color="#465bd5"/><stop offset="1" stop-color="#91a1fc"/></linearGradient>
+  <linearGradient id="front" x1="0" y1="1" x2=".91" y2=".08"><stop stop-color="#233684"/><stop offset=".43" stop-color="#2c409e"/><stop offset=".74" stop-color="#414caf"/><stop offset="1" stop-color="#6b4bb5"/></linearGradient>
+  <linearGradient id="glow" x1=".53" x2=".45" y2="1"><stop stop-color="#8e89ff" stop-opacity=".92"/><stop offset=".63" stop-color="#344fb6" stop-opacity="0"/></linearGradient>
+  <path id="west" d="M0 494C90 472 139 450 202 460 314 473 413 565 553 592 653 607 725 639 839 660L881 828H0Z"/>
+  <path id="ridge" d="M0 721C158 685 270 678 377 656 450 641 510 621 586 628 700 638 803 670 908 650 1024 628 1065 631 1184 665 1307 702 1370 700 1459 710 1550 720 1611 734 1672 749V828H0Z"/>
+ </defs>
+ <path fill="url(#dusk)" d="M0 0h1672v828H0z"/>
+ <ellipse cx="830" cy="205" rx="710" ry="480" fill="url(#sky)"/>
+ <ellipse cx="1435" cy="552" rx="425" ry="345" fill="url(#rose)"/>
+ <path fill="url(#warmth)" d="M0 0h1672v828H0z"/>
+ <ellipse cx="1425" cy="628" rx="215" ry="196" fill="url(#halo)"/>
+ <circle cx="1423" cy="632" r="55" fill="#fff9dc"/>
+ <use href="#west" fill="url(#back)"/><use href="#west" fill="url(#rim)"/>
+ <path fill="url(#east)" d="M880 690C1063 684 1172 624 1284 633 1436 642 1540 573 1672 557V828H880Z"/>
+ <path fill="url(#middle)" d="M0 524C161 562 287 632 438 640 544 645 604 633 718 672L876 828H0Z"/>
+ <path fill="#5954bd" d="M1120 716C1220 700 1308 704 1385 697 1500 687 1563 663 1672 644V828H1120Z"/>
+ <use href="#ridge" fill="url(#front)"/>
+ <use href="#ridge" fill="url(#glow)"/>
+</svg>

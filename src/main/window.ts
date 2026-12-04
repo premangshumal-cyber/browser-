@@ -179,6 +179,8 @@ export class Workspace {
           ? nativeTheme.shouldUseDarkColors
           : this.profile.read<string>('theme', 'system') === 'dark',
       bar: this.profile.read('bookmarkBar', true) ? this.profile.links('', 0, 12) : [],
+      homeIsNewTab: this.profile.read('homepage', internal('newtab')) === internal('newtab'),
+      shortcuts: this.profile.read('homeShortcuts', []),
       starred: !!this.profile.db.prepare('SELECT 1 FROM bookmarks WHERE url=? LIMIT 1').get(t.url),
     };
   }

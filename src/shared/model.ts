@@ -1,3 +1,4 @@
+import type { Shortcut } from './shortcuts';
 import type { DeskAction } from '../main/desks';
 import type { Container } from './site';
 import type { ReadingAction } from './reading';
@@ -54,6 +55,8 @@ export interface Snapshot {
   dark: boolean;
   bar: { title: string; url: string }[];
   starred: boolean;
+  homeIsNewTab: boolean;
+  shortcuts: Shortcut[];
 }
 export type Action =
   | 'extensionList'

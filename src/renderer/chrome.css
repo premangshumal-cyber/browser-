@@ -1,0 +1,140 @@
+.browser-shell {
+  --bar: #cbd4ec;
+  --paper: #f2f4fc;
+  --bg: #e0e5f3;
+  --fg: #253353;
+  --soft: #dce2f2;
+  --line: #c6cce0;
+  background: var(--paper);
+  color: var(--fg);
+  font-family: 'Segoe UI', Arial, sans-serif;
+}
+:root[data-theme='dark'] .browser-shell {
+  --bar: #232941;
+  --paper: #30364f;
+  --bg: #20253b;
+  --fg: #f1f2ff;
+  --soft: #414964;
+  --line: #454c67;
+}
+.browser-shell .strip {
+  height: clamp(38px, 3.29vw, 57px);
+  gap: 4px;
+  padding: clamp(4px, 0.42vw, 7px) 4px 0 clamp(8px, 1.5vw, 26px);
+}
+.browser-shell header {
+  border: 0;
+}
+.browser-shell .strip > button,
+.browser-shell .toolbar button {
+  display: grid;
+  place-items: center;
+  color: inherit;
+}
+.browser-shell .strip > button {
+  width: clamp(33px, 3.6vw, 61px);
+  align-self: stretch;
+  padding: 0;
+}
+.browser-shell .strip > button svg {
+  height: clamp(16px, 1.3vw, 23px);
+  width: auto;
+}
+.browser-shell .strip > button[aria-label='New tab'] {
+  width: clamp(31px, 2.8vw, 48px);
+}
+.browser-shell .strip > button[aria-label='Close window']:hover {
+  background: #c83d4d;
+  color: white;
+}
+.browser-shell .tab {
+  border-radius: 11px 11px 0 0;
+  min-width: 60px;
+  max-width: 340px;
+  width: 20vw;
+  padding: 0 clamp(4px, 0.6vw, 10px);
+}
+.browser-shell .tab-title {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  font-size: clamp(13px, 1.06vw, 18px);
+  padding: 4px;
+  line-height: 1.6;
+}
+.browser-shell .tab-title img {
+  width: clamp(17px, 1.45vw, 25px);
+  height: clamp(17px, 1.45vw, 25px);
+  object-fit: contain;
+  margin-right: 9px;
+}
+.browser-shell .tab-close {
+  font-size: clamp(18px, 1.5vw, 25px);
+  line-height: 1;
+}
+.browser-shell .toolbar {
+  height: clamp(44px, 3.46vw, 60px);
+  min-height: 0;
+  padding: 4px clamp(6px, 0.85vw, 15px);
+  gap: clamp(4px, 0.5vw, 9px);
+}
+.browser-shell .toolbar > button {
+  width: clamp(30px, 2.55vw, 44px);
+  height: 100%;
+  padding: 4px;
+}
+.browser-shell .toolbar svg {
+  width: clamp(19px, 1.42vw, 25px);
+  height: auto;
+}
+.browser-shell .address {
+  min-width: 0;
+  background: var(--bg);
+  border: 0;
+  border-radius: 50px;
+  height: 85%;
+  gap: clamp(8px, 0.9vw, 15px);
+  padding: 0 clamp(6px, 0.85vw, 14px);
+}
+.browser-shell .address:focus-within {
+  outline: 2px solid #7c73ce;
+}
+.browser-shell .address button {
+  padding: 3px 5px;
+}
+.browser-shell .address input {
+  font-size: clamp(15px, 1.16vw, 20px);
+}
+.browser-shell .address input::placeholder {
+  color: var(--fg);
+  opacity: 0.88;
+}
+.browser-shell .address button[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.browser-shell .address button[aria-label='Site protections']:disabled {
+  opacity: 0.85;
+}
+.browser-shell #tab-search-button {
+  width: clamp(27px, 1.92vw, 34px);
+  height: clamp(27px, 1.92vw, 34px);
+  border-radius: 50%;
+  background: var(--bg);
+  margin-left: clamp(3px, 0.5vw, 10px);
+}
+.browser-shell #tab-search-button svg {
+  width: 85%;
+}
+@media (min-width: 900px) {
+  :root[data-vertical='true'] .browser-shell .tab {
+    width: 100%;
+    border-radius: 7px;
+  }
+}
+
+.browser-shell .tab {
+  align-self: stretch;
+}
+:root[data-vertical='true'] .browser-shell .tab {
+  align-self: auto;
+}

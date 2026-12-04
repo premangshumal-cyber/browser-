@@ -27,3 +27,9 @@
 - Use a bounded, versioned JSON format for named workspaces. Import validates schemes, restores known container identifiers and opens pages only after the user opens the workspace. Local account cookies and SQLite records stay outside this format.
 - Link cleaning operates on a clipboard copy and preserves the byte representation of retained query parameters. Recognised signature and token markers preserve the full original link. The network policy applies per-origin blocking independently of HTTPS upgrades.
 - Run graphical end-to-end suites serially to avoid native focus competition on Windows. The release checks the public 0.1.0 installer's SHA-256 before exercising the profile migration.
+
+## Version 0.2.1
+
+- Recreated the supplied sunset homepage as responsive controls and locally bundled artwork. The page makes no third-party requests until the user navigates. The five named tiles identify their destination services.
+- Store custom shortcuts in the current profile, separately from bookmarks. Each private window starts with the five default sites and discards its custom shortcuts on close.
+- Match the supplied light appearance and darken the landscape for dark mode. Keep the custom homepage preference and existing startup selection. The round toolbar button opens the tab and container organiser.

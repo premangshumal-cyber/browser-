@@ -1,3 +1,4 @@
+import { sites, type Shortcut } from '../shared/shortcuts';
 import { app, dialog } from 'electron';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { defaults, type Preferences } from '../shared/settings';
@@ -12,6 +13,8 @@ export type LibraryAction =
   | 'removeVisit'
   | 'clearHistory'
   | 'bookmarks'
+  | 'saveShortcut'
+  | 'removeShortcut'
   | 'saveLink'
   | 'removeLink'
   | 'createFolder'
@@ -79,6 +82,38 @@ export async function library(w: Workspace, action: LibraryAction, value: unknow
       const name = string(value, 512).trim();
       if (!name) throw new Error('Enter a folder name.');
       db.prepare('INSERT OR IGNORE INTO folders VALUES(?)').run(name);
+      break;
+    }
+    case 'saveShortcut':
+    case 'removeShortcut': {
+      const existing = p.read<Shortcut[]>('homeShortcuts', []);
+      const data = record(value);
+      const original = data.original === undefined ? undefined : string(data.original);
+      const index = existing.findIndex((s) => s.url === original);
+      if (original !== undefined && index < 0)
+        throw new Error('This shortcut has already changed.');
+      const next = [...existing];
+      if (action === 'removeShortcut') {
+        if (index < 0) throw new Error('Choose a saved shortcut.');
+        next.splice(index, 1);
+      } else {
+        const title = string(data.title, 48).trim(),
+          raw = string(data.url, 2048).trim();
+        const url = webURL(raw);
+        if (!title || !url) throw new Error('Enter a name and a valid HTTP or HTTPS address.');
+        if (
+          sites.some((s) => s.url === url) ||
+          existing.some((s, i) => i !== index && s.url === url)
+        )
+          throw new Error('A shortcut for this address already exists.');
+        if (index >= 0) next[index] = { title, url };
+        else {
+          if (existing.length >= 24)
+            throw new Error('Remove a custom shortcut before adding another.');
+          next.push({ title, url });
+        }
+      }
+      p.write('homeShortcuts', next);
       break;
     }
     case 'saveLink': {

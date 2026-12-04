@@ -66,7 +66,6 @@ header {
 .toolbar,
 .tab,
 .address,
-.searchbox,
 .tabs {
   display: flex;
   align-items: center;
@@ -82,11 +81,6 @@ header {
 .tabs,
 .tab {
   -webkit-app-region: no-drag;
-}
-.mark {
-  font: bold 29px Georgia;
-  color: var(--accent);
-  padding: 0 8px;
 }
 .tabs {
   max-width: calc(100% - 215px);
@@ -128,16 +122,14 @@ header {
 .toolbar > button {
   font-size: 19px;
 }
-.address,
-.searchbox {
+.address {
   border: 1px solid var(--line);
   background: var(--bg);
   border-radius: 12px;
   padding: 6px 12px;
   flex: 1;
 }
-.address input,
-.searchbox input {
+.address input {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -145,26 +137,12 @@ header {
   background: transparent;
   padding: 2px;
 }
-.landing {
-  max-width: 720px;
-  margin: clamp(60px, 17vh, 180px) auto;
-  padding: 0 24px;
-}
-.logo {
-  font: bold 72px/1 Georgia;
-  color: var(--accent);
-}
 h1 {
   font:
     normal clamp(40px, 6vw, 78px)/1.05 Georgia,
     serif;
   letter-spacing: -0.05em;
   margin: 12px 0 30px;
-}
-.searchbox {
-  padding: 11px 15px;
-  background: var(--paper);
-  box-shadow: 0 7px 28px #113e2710;
 }
 .notice {
   position: fixed;
@@ -350,18 +328,6 @@ dialog > .row {
 }
 .mode:empty {
   display: none;
-}
-.newtab-links {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 18px;
-}
-.newtab-links button {
-  font-size: 14px;
-  color: var(--muted);
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
 }
 .tab-search {
   padding: 12px 18px;

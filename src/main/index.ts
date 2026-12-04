@@ -13,7 +13,7 @@ import { brand, internal, type Action } from '../shared/model';
 import { installUIProtocol, registerScheme } from './protocol';
 import { Workspace } from './window';
 const allowed: Record<string, string[]> = {
-  newtab: [],
+  newtab: ['saveShortcut', 'removeShortcut'],
   performance: ['tabMetrics', 'sleepTab'],
   workspaces: ['deskList', 'deskOpen', 'deskRemove', 'deskImport', 'deskExport'],
   reading: ['readingList', 'readingEntry', 'readingUpdate', 'readingDelete', 'readingExport'],
@@ -159,11 +159,11 @@ app
         if (role !== 'shell' && !['state', 'navigate', ...allowed[role]].includes(action))
           throw new Error('Unavailable on this page.');
         const result = w.command(action, value);
-        if (action === 'savePref')
+        if (action === 'savePref' || action === 'saveShortcut' || action === 'removeShortcut')
           return Promise.resolve(result).then((v) => {
             for (const other of windows)
               if (other !== w && other.profile === w.profile) {
-                other.layout();
+                if (action === 'savePref') other.layout();
                 other.emit();
               }
             return v;

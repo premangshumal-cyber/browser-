@@ -2,6 +2,8 @@
 
 Rill is a desktop browser for Windows x64. It embeds Chromium through Electron and implements its own tab strip, address bar, profile database and privacy controls. The Windows installer and its checksum are available on the [releases page](https://github.com/premangshumal-cyber/browser-/releases).
 
+![Rill new-tab page with the sunset landscape, search box and site shortcuts](docs/new-tab.webp)
+
 ## Run from source
 
 Install Git and Node.js 24 LTS. The tested Node version is in .nvmrc. The first installation needs internet access for the dependencies and Electron runtime.
@@ -32,6 +34,7 @@ The production packages contain SQLite's platform-specific native module. Releas
 
 ## Using Rill
 
+- **Home and new tabs.** The sunset page works offline. Use the large search field for an address or a search with your selected provider. Choose **Add shortcut** to save a website and use the pencil on a saved tile to edit or remove it. Regular windows share saved shortcuts. Each private window keeps its own temporary list.
 - **Tabs.** Use the plus button to open a tab. Right-click a tab to pin, mute, duplicate or close it. Drag within the pinned or unpinned group to reorder. Closing the final tab closes the window.
 - **Search.** Type an address or search phrase. Suggestions come from local bookmarks and history. Settings offers DuckDuckGo, Bing, Brave and Search (G). The last option routes to google.com.
 - **Bookmarks.** The star saves the current website. The Bookmarks page supports adding, editing, removing and searching links. Use a slash in a folder name to create a nested path. Import and export use the Netscape bookmark HTML format.

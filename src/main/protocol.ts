@@ -32,7 +32,9 @@ export async function installUIProtocol(ses: Session) {
       ? 'text/javascript'
       : file.endsWith('.css')
         ? 'text/css'
-        : 'text/html';
+        : file.endsWith('.svg')
+          ? 'image/svg+xml'
+          : 'text/html';
     return new Response(new Uint8Array(await readFile(path.join(root, file))), {
       headers: {
         'content-type': mime + '; charset=utf-8',
