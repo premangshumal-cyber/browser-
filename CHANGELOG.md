@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 · 4 December 2026
+
+- Recreated the Rill sunset homepage with a gradient logo, local landscape artwork, a central search box and five website shortcuts. The new-tab page follows the selected browser theme.
+- Add, edit and remove custom shortcuts. Regular windows share the list and keep it across restarts. Shortcuts added in a private window stay within that window.
+- Updated the tab strip and address bar to match the homepage design. The shield and bookmark star sit inside the address bar. The round workspace button opens tab search, containers and saved workspaces.
+
 ## 0.2.0 · 3 December 2026
 
 - Ships Electron 45.6.1 with Chromium 156.0.8078.129.

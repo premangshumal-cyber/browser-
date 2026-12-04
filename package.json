@@ -1,6 +1,6 @@
 {
   "name": "rill-browser",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "A private desktop browser with a local-first workspace",
   "license": "MIT",
